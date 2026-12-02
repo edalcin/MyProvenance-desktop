@@ -1,7 +1,5 @@
 //! Port de `mermaid.ts`, `report.ts` e `relacao.ts` da v1 (só pt-BR, ADR-0007).
 //! `export.ts` não tem port: na v2 o arquivo do Registro já é o JSON (`store::serializar`, ADR-0014).
-// ponytail: a Etapa 3 liga isto ao botão Exportar; até lá só os testes usam.
-#![cfg_attr(not(test), allow(dead_code))]
 use crate::model::{Direcao, Documento, Entidade, TipoRelacaoOrigem};
 use jiff::Zoned;
 use std::collections::HashMap;

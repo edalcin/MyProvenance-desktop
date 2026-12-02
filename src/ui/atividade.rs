@@ -61,7 +61,8 @@ impl Form {
     }
 
     fn de(doc: &Documento, id: Uuid) -> Option<Self> {
-        let at = doc.atividades.iter().find(|a| a.id == id)?.clone();
+        let mut at = doc.atividades.iter().find(|a| a.id == id)?.clone();
+        vazios_como_none(&mut at);
         let c = Campos {
             geradas: doc.entidades.iter().filter(|e| e.gerada_por_atividade_id == id).cloned().collect(),
             agente: doc.agentes.iter().find(|g| g.id == at.agente_id).cloned(),
@@ -224,6 +225,21 @@ pub(super) fn lista(ui: &mut egui::Ui, e: &mut Edicao, fixo: Option<&Documento>)
     if let Some(id) = abrir {
         e.form = Form::de(&e.doc, id);
     }
+}
+
+/// Atividade que está no formulário aberto.
+pub(super) fn aberta(e: &Edicao) -> Option<Uuid> {
+    e.form.as_ref().map(|f| f.c.at.id)
+}
+
+/// Abre a Atividade no painel (clique no grafo). Mesma regra da lista: recusa se o formulário aberto tem
+/// mudança não aplicada.
+pub(super) fn abrir(e: &mut Edicao, id: Uuid) -> Result<(), &'static str> {
+    if e.form.as_ref().is_some_and(Form::alterado) {
+        return Err(OCUPADO);
+    }
+    e.form = Form::de(&e.doc, id);
+    Ok(())
 }
 
 /// Painel à direita com o formulário aberto; a tela do Registro continua visível.
@@ -449,6 +465,30 @@ fn campos_atividade(ui: &mut egui::Ui, c: &mut Campos, disp: &[(Uuid, String)], 
     }
 }
 
+/// Dá aos vazios a forma que `opt` e `pares` dão (`Some("")`, `Some([])` → `None`). Sem isso, uma Atividade
+/// importada da v1 com `"pacotes": []` abriria já "alterada" e pediria Gravar/Descartar ao sair.
+fn vazios_como_none(at: &mut Atividade) {
+    for s in [&mut at.descricao, &mut at.local, &mut at.instrumento, &mut at.processo] {
+        if s.as_deref() == Some("") {
+            *s = None;
+        }
+    }
+    if at.parametros.as_ref().is_some_and(Vec::is_empty) {
+        at.parametros = None;
+    }
+    if let Some(amb) = &mut at.ambiente_execucao {
+        if amb.sistema_operacional.as_deref() == Some("") {
+            amb.sistema_operacional = None;
+        }
+        if amb.pacotes.as_ref().is_some_and(Vec::is_empty) {
+            amb.pacotes = None;
+        }
+        if amb.sistema_operacional.is_none() && amb.pacotes.is_none() {
+            at.ambiente_execucao = None;
+        }
+    }
+}
+
 /// Lista de pares de texto (Parâmetros, Pacotes); `None` quando vazia.
 fn pares<T>(ui: &mut egui::Ui, titulo: &str, v: &mut Option<Vec<T>>, dicas: [&str; 2], novo: fn() -> T, campos: fn(&mut T) -> [&mut String; 2]) {
     rotulo(ui, titulo);
@@ -563,6 +603,22 @@ mod testes {
     use super::*;
 
     #[test]
+    fn abrir_atividade_com_vazios_e_desenhar_nao_conta_como_alteracao() {
+        let mut v = model::exemplo();
+        v["atividades"][1]["parametros"] = serde_json::json!([]);
+        v["atividades"][1]["ambienteExecucao"] = serde_json::json!({"sistemaOperacional": "", "pacotes": []});
+        v["atividades"][1]["processo"] = "".into();
+        let d: Documento = serde_json::from_value(v).unwrap();
+        let ctx = egui::Context::default();
+        let mut f = Form::de(&d, d.atividades[1].id).unwrap();
+        for _ in 0..2 {
+            let mut saida = ctx.run_ui(egui::RawInput::default(), |ui| drop(formulario(ui, &mut f, &d, &[], None)));
+            saida.textures_delta.clear();
+        }
+        assert!(!f.alterado());
+    }
+
+    #[test]
     fn data_local_ida_e_volta() {
         let iso = iso_local("16/11/2026 10:30").unwrap();
         assert!(iso.parse::<jiff::Timestamp>().is_ok(), "{iso}");
@@ -580,3 +636,4 @@ mod testes {
         assert!(msg.contains("Transformação de 02/04/2025 "), "{msg}");
     }
 }
+

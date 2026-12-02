@@ -1,7 +1,10 @@
 //! Tela do Registro: título, descrição Markdown (abas Editar/Visualizar), Atividades com formulário no painel
-//! lateral (decisão #13) e Entidades/Agentes só leitura. Grafo nativo: Etapa 3.
-use super::{Acao, App, Ir, Tela, atividade, data, icone, nome, selo_status};
-use crate::model::{self, Documento, Status};
+//! lateral (decisão #13) e Entidades/Agentes só leitura. Abas "Registro | Grafo" e menu Exportar (decisão #15).
+use super::{Acao, App, Ir, Tela, atividade, data, grafo, icone, nome, selo_status};
+use crate::{
+    export,
+    model::{self, Documento, Status},
+};
 use eframe::egui::{self, RichText};
 use egui_commonmark::CommonMarkViewer;
 
@@ -20,6 +23,10 @@ impl App {
             selo_status(ui, e.doc.registro.status);
             if e.sujo {
                 ui.label(RichText::new(format!("{} não gravado", icone::PENDENTE)).color(ui.visuals().warn_fg_color));
+            }
+            ui.separator();
+            if let Some(m) = exportar(ui, &e.doc) {
+                self.msg = m;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button(format!("{} Excluir", icone::EXCLUIR)).clicked() {
@@ -46,6 +53,20 @@ impl App {
             .then(|| self.arquivos.iter().find(|a| a.doc.registro.id == e.id).map(|a| &a.doc))
             .flatten();
         atividade::painel(ui, e, &self.arquivos, fixo);
+
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut e.ver_grafo, false, "Registro");
+            ui.selectable_value(&mut e.ver_grafo, true, "Grafo");
+        });
+        if e.ver_grafo {
+            let aberta = atividade::aberta(e);
+            if let Some(id) = grafo::mostrar(ui, &mut e.grafo, &mut e.doc, &mut e.sujo, aberta)
+                && let Err(m) = atividade::abrir(e, id)
+            {
+                self.msg = m.into();
+            }
+            return acao;
+        }
 
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             let r = ui.add(
@@ -92,6 +113,38 @@ impl App {
             ui.add_space(24.0);
         });
         acao
+    }
+}
+
+/// Menu Exportar do cabeçalho; exporta a cópia de trabalho. Devolve a mensagem para a barra de status.
+fn exportar(ui: &mut egui::Ui, d: &Documento) -> Option<String> {
+    let mut msg = None;
+    ui.menu_button(format!("{} Exportar", icone::EXPORTAR), |ui| {
+        if ui.button(format!("{} Copiar Mermaid", icone::COPIAR)).clicked() {
+            ui.ctx().copy_text(export::mermaid(d));
+            msg = Some("Mermaid copiado".into());
+        }
+        let slug = model::slug(&d.registro.titulo);
+        if ui.button("Salvar relatório (.md)…").clicked() {
+            msg = Some(salvar(&format!("{slug}-relatorio.md"), export::relatorio(d, &jiff::Zoned::now())));
+        }
+        if ui.button("Salvar Mermaid (.md)…").clicked() {
+            msg = Some(salvar(&format!("{slug}-diagrama.md"), format!("```mermaid\n{}\n```\n", export::mermaid(d))));
+        }
+        if msg.is_some() {
+            ui.close();
+        }
+    });
+    msg
+}
+
+fn salvar(nome: &str, conteudo: String) -> String {
+    let Some(p) = rfd::FileDialog::new().set_file_name(nome).add_filter("Markdown", &["md"]).save_file() else {
+        return "Exportação cancelada".into();
+    };
+    match std::fs::write(&p, conteudo) {
+        Ok(()) => format!("Exportado: {}", p.display()),
+        Err(e) => format!("Erro ao exportar: {e}"),
     }
 }
 

@@ -22,6 +22,8 @@ directories = "6"
 rfd = "0.17"
 # Só na migração 3→4 do "Importar da v1…": descricao HTML (TipTap) → Markdown (ADR-0014).
 htmd = "0.5"
+# Layout em camadas do grafo nativo (decisão #15); `egui_graphs` descartado na pesquisa de viabilidade.
+rust-sugiyama = "0.4"
 
 [profile.release]
 lto = "fat"

@@ -1,6 +1,7 @@
 //! UI B (telas, decisão #8): Lista em tela cheia → tela do Registro com "Voltar"; Configurações.
 //! Gravação explícita: Gravar / Ctrl+S; sair com edição pendente pergunta Gravar/Descartar/Cancelar.
 mod atividade;
+mod grafo;
 mod lista;
 mod registro;
 
@@ -34,6 +35,9 @@ pub mod icone {
     pub const EXCLUIR: &str = "\u{ec50}";
     pub const PENDENTE: &str = "\u{ed47}";
     pub const IMPORTAR: &str = "\u{eb1f}";
+    pub const AJUSTAR: &str = "\u{eaeb}";
+    pub const EXPORTAR: &str = "\u{eace}";
+    pub const COPIAR: &str = "\u{ea84}";
 }
 
 pub struct App {
@@ -66,6 +70,9 @@ struct Edicao {
     visualizar: bool,
     /// Formulário de Atividade aberto no painel lateral.
     form: Option<atividade::Form>,
+    /// Aba "Grafo" ativa (senão, "Registro").
+    ver_grafo: bool,
+    grafo: grafo::Estado,
 }
 
 impl Edicao {
@@ -211,7 +218,15 @@ impl App {
 
     fn abrir(&mut self, id: Uuid) {
         if let Some(a) = self.arquivos.iter().find(|a| a.doc.registro.id == id) {
-            self.tela = Tela::Registro(Edicao { id, doc: a.doc.clone(), sujo: false, visualizar: false, form: None });
+            self.tela = Tela::Registro(Edicao {
+                id,
+                doc: a.doc.clone(),
+                sujo: false,
+                visualizar: false,
+                form: None,
+                ver_grafo: false,
+                grafo: grafo::Estado::default(),
+            });
         }
     }
 
