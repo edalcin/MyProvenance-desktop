@@ -1,6 +1,6 @@
 //! Tela do Registro: título, descrição Markdown (abas Editar/Visualizar), Atividades com formulário no painel
 //! lateral (decisão #13) e Entidades/Agentes só leitura. Grafo nativo: Etapa 3.
-use super::{Acao, App, Ir, Tela, atividade, data, icone, nome, selo_status};
+use super::{Acao, App, Ir, Tela, atividade, data, icone, nome, prototipo_grafo, selo_status};
 use crate::model::{self, Documento, Status};
 use eframe::egui::{self, RichText};
 use egui_commonmark::CommonMarkViewer;
@@ -11,6 +11,11 @@ impl App {
         let arquivo = self.arquivos.iter().find(|a| a.doc.registro.id == e.id).map(nome).unwrap_or_default();
         let invalido = model::validar(&e.doc).err();
         let mut acao = None;
+        let g = &mut self.grafo;
+        g.registro(e.id);
+        if g.variante == 1 {
+            g.grafo_aberto = true;
+        }
 
         ui.horizontal(|ui| {
             if ui.button(format!("{} Registros", icone::VOLTAR)).clicked() {
@@ -20,6 +25,13 @@ impl App {
             selo_status(ui, e.doc.registro.status);
             if e.sujo {
                 ui.label(RichText::new(format!("{} não gravado", icone::PENDENTE)).color(ui.visuals().warn_fg_color));
+            }
+            ui.separator();
+            if let Some(m) = prototipo_grafo::exportar(ui, &e.doc) {
+                self.msg = m;
+            }
+            if g.variante == 2 && !g.grafo_aberto && ui.button("Grafo").clicked() {
+                g.grafo_aberto = true;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button(format!("{} Excluir", icone::EXCLUIR)).clicked() {
@@ -46,6 +58,42 @@ impl App {
             .then(|| self.arquivos.iter().find(|a| a.doc.registro.id == e.id).map(|a| &a.doc))
             .flatten();
         atividade::painel(ui, e, &self.arquivos, fixo);
+
+        // PROTÓTIPO #15: onde o grafo aparece.
+        let livre = !e.form.as_ref().is_some_and(atividade::Form::alterado);
+        let aberta = e.form.as_ref().map(atividade::Form::id);
+        let mut clicada = None;
+        match g.variante {
+            0 => {
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut g.grafo_aberto, false, "Registro");
+                    ui.selectable_value(&mut g.grafo_aberto, true, "Grafo");
+                });
+            }
+            1 => {
+                egui::Panel::top("grafo-b").resizable(true).default_size(380.0).min_size(160.0).show(ui, |ui| {
+                    clicada = prototipo_grafo::grafo(ui, g, &mut e.doc, &mut e.sujo, aberta);
+                });
+            }
+            _ => {
+                if g.grafo_aberto && ui.button(format!("{} Voltar ao Registro", icone::VOLTAR)).clicked() {
+                    g.grafo_aberto = false;
+                }
+            }
+        }
+        if g.variante != 1 && g.grafo_aberto {
+            clicada = prototipo_grafo::grafo(ui, g, &mut e.doc, &mut e.sujo, aberta);
+        }
+        if let Some(id) = clicada {
+            if livre {
+                e.form = atividade::Form::de(&e.doc, id);
+            } else {
+                self.msg = "Aplique ou cancele o formulário aberto".into();
+            }
+        }
+        if g.variante != 1 && g.grafo_aberto {
+            return acao;
+        }
 
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             let r = ui.add(

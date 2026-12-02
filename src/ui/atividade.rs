@@ -60,7 +60,7 @@ impl Form {
         Self::com(true, Campos { at, geradas: Vec::new(), agente: None, data: agora })
     }
 
-    fn de(doc: &Documento, id: Uuid) -> Option<Self> {
+    pub(super) fn de(doc: &Documento, id: Uuid) -> Option<Self> {
         let at = doc.atividades.iter().find(|a| a.id == id)?.clone();
         let c = Campos {
             geradas: doc.entidades.iter().filter(|e| e.gerada_por_atividade_id == id).cloned().collect(),
@@ -69,6 +69,10 @@ impl Form {
             at,
         };
         Some(Self::com(false, c))
+    }
+
+    pub(super) fn id(&self) -> Uuid {
+        self.c.at.id
     }
 
     /// Há mudança não aplicada: sair do Registro descarta o formulário.

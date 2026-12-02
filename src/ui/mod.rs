@@ -2,6 +2,7 @@
 //! Gravação explícita: Gravar / Ctrl+S; sair com edição pendente pergunta Gravar/Descartar/Cancelar.
 mod atividade;
 mod lista;
+mod prototipo_grafo;
 mod registro;
 
 use crate::{
@@ -50,6 +51,8 @@ pub struct App {
     msg: String,
     /// O usuário já respondeu à pergunta de pendência; o próximo pedido de fechar passa.
     pode_fechar: bool,
+    /// PROTÓTIPO #15.
+    grafo: prototipo_grafo::Estado,
 }
 
 enum Tela {
@@ -126,6 +129,7 @@ impl App {
             ver_avisos: false,
             msg: String::new(),
             pode_fechar: false,
+            grafo: prototipo_grafo::Estado::default(),
         };
         app.recarregar();
         app
@@ -411,6 +415,9 @@ impl eframe::App for App {
         }
         self.janela_avisos(&ctx);
         self.modais(&ctx);
+        if matches!(self.tela, Tela::Registro(_)) {
+            prototipo_grafo::barra(&ctx, &mut self.grafo);
+        }
     }
 }
 
