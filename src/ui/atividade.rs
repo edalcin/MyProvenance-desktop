@@ -218,7 +218,8 @@ pub(super) fn lista(ui: &mut egui::Ui, e: &mut Edicao, fixo: Option<&Documento>)
             if ui.add_enabled(livre, egui::Button::selectable(aberta, format!("{ic} {t}"))).on_disabled_hover_text(OCUPADO).clicked() {
                 abrir = Some(at.id);
             }
-            ui.label(resumo(&e.doc, at));
+            // Grid não quebra linha sozinho: sem isto, o texto longo invade o painel do formulário.
+            ui.add(egui::Label::new(resumo(&e.doc, at)).wrap());
             ui.end_row();
         }
     });

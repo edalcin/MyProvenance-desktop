@@ -53,6 +53,8 @@ impl App {
             .then(|| self.arquivos.iter().find(|a| a.doc.registro.id == e.id).map(|a| &a.doc))
             .flatten();
         atividade::painel(ui, e, &self.arquivos, fixo);
+        // O painel é pintado antes desta coluna: nada daqui pode ser desenhado por cima dele.
+        ui.shrink_clip_rect(ui.available_rect_before_wrap());
 
         ui.horizontal(|ui| {
             ui.selectable_value(&mut e.ver_grafo, false, "Registro");
