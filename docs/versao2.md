@@ -129,4 +129,4 @@ src/
 
 Rastreadas no mapa [Wayfinder #1](https://github.com/edalcin/MyProvenance-desktop/issues/1) (Agentes, repositório, Rascunho/Finalizado, pasta de dados, formato JSON v2, viabilidade egui, protótipo, import da v1).
 
-Decidido: v1 web congelada após a v2 (só correções de segurança); v2 importa JSON da v1 em sentido único.
+Decidido: v1 web congelada após a v2 (só correções de segurança), mas não arquivada: os dois projetos coexistem por um tempo (2026-12-20); v2 importa JSON da v1 em sentido único.
