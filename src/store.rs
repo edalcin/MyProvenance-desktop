@@ -166,6 +166,11 @@ pub fn gravar(a: &mut Arquivo, editado: &Documento, forcar: bool) -> Result<(), 
 /// Cria o arquivo de um Registro novo; nunca sobrescreve um arquivo existente.
 pub fn criar(pasta: &Path, doc: Documento) -> Result<Arquivo, ErroGravar> {
     model::validar(&doc).map_err(ErroGravar::Invalido)?;
+    // Sem isto, o erro seria o do arquivo temporário, que não diz ao usuário o que está errado.
+    if !pasta.is_dir() {
+        let motivo = format!("a pasta de dados não existe ou está inacessível: {}", pasta.display());
+        return Err(ErroGravar::Io(io::Error::new(io::ErrorKind::NotFound, motivo)));
+    }
     let caminho = pasta.join(nome_arquivo(&doc));
     let mtime = escrever(&caminho, &serializar(&doc), true).map_err(ErroGravar::Io)?;
     Ok(Arquivo { caminho, mtime, doc })

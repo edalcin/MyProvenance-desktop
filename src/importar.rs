@@ -194,4 +194,15 @@ mod testes {
         assert!(store::ler(&a.caminho).is_ok());
         assert!(matches!(importar(&pasta, &origem, &[a]), Err(Recusa::IdExistente)));
     }
+
+    #[test]
+    fn pasta_de_dados_ausente_diz_o_motivo_e_nao_e_criada() {
+        let dir = tempfile::tempdir().unwrap();
+        let origem = dir.path().join("export-v1.json");
+        fs::write(&origem, bytes(&v1())).unwrap();
+        let sumiu = dir.path().join("sumiu");
+        let erro = importar(&sumiu, &origem, &[]).err().unwrap().to_string();
+        assert!(erro.contains("pasta de dados não existe"), "{erro}");
+        assert!(!sumiu.exists());
+    }
 }

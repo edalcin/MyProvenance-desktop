@@ -44,6 +44,8 @@ pub struct App {
     cfg: Config,
     aviso_config: Option<String>,
     pasta: PathBuf,
+    /// Pasta escolhida que sumiu (apagada, drive desconectado), conferida em cada `recarregar`.
+    pasta_ausente: bool,
     arquivos: Vec<Arquivo>,
     avisos: Vec<String>,
     tela: Tela,
@@ -124,6 +126,7 @@ impl App {
             cfg,
             aviso_config,
             pasta: PathBuf::new(),
+            pasta_ausente: false,
             arquivos: Vec::new(),
             avisos: Vec::new(),
             tela: Tela::Lista,
@@ -147,7 +150,9 @@ impl App {
         {
             avisos.push(format!("{}: {e}", self.pasta.display()));
         }
-        let carga = store::carregar(&self.pasta);
+        self.pasta_ausente = !self.pasta.is_dir();
+        // Pasta ausente tem aviso próprio na Lista; não conta como "arquivo ignorado".
+        let carga = if self.pasta_ausente { store::Carga::default() } else { store::carregar(&self.pasta) };
         avisos.extend(carga.avisos);
         (self.arquivos, self.avisos) = (carga.arquivos, avisos);
         if let Tela::Registro(e) = &mut self.tela {
@@ -156,7 +161,11 @@ impl App {
                 None => self.tela = Tela::Lista,
             }
         }
-        self.msg = format!("{} registro(s) lido(s)", self.arquivos.len());
+        self.msg = if self.pasta_ausente {
+            "Pasta de dados não encontrada".into()
+        } else {
+            format!("{} registro(s) lido(s)", self.arquivos.len())
+        };
     }
 
     /// Pendência que sair do Registro perde: cópia de trabalho não gravada ou formulário não aplicado.
@@ -436,7 +445,7 @@ impl App {
             ui.horizontal(|ui| {
                 ui.strong("MyProvenance");
                 ui.separator();
-                if ui.button(format!("{} Novo Registro", icone::NOVO)).clicked() {
+                if ui.add_enabled(!self.pasta_ausente, egui::Button::new(format!("{} Novo Registro", icone::NOVO))).clicked() {
                     acao = Some(Acao::Ir(Ir::Novo));
                 }
                 if ui.button(format!("{} Recarregar", icone::RECARREGAR)).on_hover_text("Relê a pasta de dados").clicked() {

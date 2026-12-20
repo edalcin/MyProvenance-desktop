@@ -24,11 +24,31 @@ impl App {
         ui.horizontal(|ui| {
             ui.heading(format!("Registros ({})", self.arquivos.len()));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(format!("{} Importar da v1…", icone::IMPORTAR)).on_hover_text("JSON exportado pela v1 web").clicked() {
+                let importar = egui::Button::new(format!("{} Importar da v1…", icone::IMPORTAR));
+                if ui.add_enabled(!self.pasta_ausente, importar).on_hover_text("JSON exportado pela v1 web").clicked() {
                     acao = Some(Acao::Importar);
                 }
             });
         });
+        if self.pasta_ausente {
+            let t = format!("{} A pasta de dados não existe ou está inacessível: {}", icone::AVISO, self.pasta.display());
+            ui.label(RichText::new(t).color(ui.visuals().warn_fg_color));
+            ui.label("Se ela fica em um drive externo ou de rede, conecte o drive e clique em “Recarregar”. Senão, escolha outra pasta:");
+            ui.horizontal(|ui| {
+                if ui.button(format!("{} Escolher pasta…", icone::PASTA)).clicked() {
+                    acao = Some(Acao::EscolherPasta);
+                }
+                let padrao = egui::Button::new("Usar a pasta padrão");
+                if ui
+                    .add_enabled(self.cfg.pasta_dados.is_some(), padrao)
+                    .on_hover_text(crate::config::pasta_padrao().display().to_string())
+                    .clicked()
+                {
+                    acao = Some(Acao::PastaPadrao);
+                }
+            });
+            return acao;
+        }
         ui.add(
             egui::TextEdit::singleline(&mut self.busca)
                 .hint_text(format!("{} Buscar no título e na descrição", icone::BUSCAR))
