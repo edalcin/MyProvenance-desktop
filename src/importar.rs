@@ -15,7 +15,8 @@ pub enum Recusa {
     /// Arquivo v4: Importar só traz da v1.
     JaV2,
     SchemaDesconhecido(u64),
-    Invalido(Invalido),
+    /// Documento migrado e todos os seus problemas, para a UI mostrar os nomes no lugar dos ids.
+    Invalido(Box<Documento>, Vec<Invalido>),
     /// Sem upsert (ADR-0004 superada na v2): substituir = excluir na v2 e importar de novo.
     IdExistente,
     Gravar(ErroGravar),
@@ -29,7 +30,10 @@ impl fmt::Display for Recusa {
             Self::SemSchemaVersion => f.write_str("sem schemaVersion; não é um JSON exportado da v1"),
             Self::JaV2 => f.write_str("arquivo já é da v2; copie para a pasta de dados"),
             Self::SchemaDesconhecido(v) => write!(f, "schemaVersion {v} desconhecido"),
-            Self::Invalido(e) => write!(f, "inválido depois da migração: {e}"),
+            Self::Invalido(_, erros) => {
+                let erros: Vec<_> = erros.iter().map(Invalido::to_string).collect();
+                write!(f, "inválido depois da migração: {}", erros.join("; "))
+            }
             Self::IdExistente => {
                 f.write_str("o Registro já existe na pasta (mesmo registro.id); para substituir, exclua-o e importe de novo")
             }
@@ -100,8 +104,8 @@ pub fn migrar(bytes: &[u8]) -> Result<Documento, Recusa> {
     }
     let mut doc: Documento = serde_json::from_value(v).map_err(Recusa::Json)?;
     doc.agentes.retain(|g| doc.atividades.iter().any(|at| at.agente_id == g.id));
-    model::validar(&doc).map_err(Recusa::Invalido)?;
-    Ok(doc)
+    let problemas = model::problemas(&doc);
+    if problemas.is_empty() { Ok(doc) } else { Err(Recusa::Invalido(Box::new(doc), problemas)) }
 }
 
 /// Migra `origem` e cria o arquivo `<slug>-<8 hex>.json` em `pasta`. Recusa `registro.id` já presente em `existentes`.
@@ -174,7 +178,7 @@ mod testes {
         assert!(matches!(recusa(json!({"schemaVersion": 9})), Recusa::SchemaDesconhecido(9)));
         let mut ciclo = v1();
         ciclo["atividades"][0]["entidadesUsadas"] = json!(["0199a8b0-0000-7000-8000-00000000e002"]);
-        assert!(matches!(recusa(ciclo), Recusa::Invalido(_)));
+        assert!(matches!(recusa(ciclo), Recusa::Invalido(..)));
         let mut sem_titulo = v1();
         sem_titulo["registro"].as_object_mut().unwrap().remove("titulo");
         assert!(matches!(recusa(sem_titulo), Recusa::Json(_)));
@@ -193,6 +197,16 @@ mod testes {
         assert_eq!(fs::read(&origem).unwrap(), bytes(&v1()), "origem alterada");
         assert!(store::ler(&a.caminho).is_ok());
         assert!(matches!(importar(&pasta, &origem, &[a]), Err(Recusa::IdExistente)));
+    }
+
+    #[test]
+    fn recusa_lista_todos_os_problemas() {
+        let mut v = v1();
+        // A Transformação perde a entrada: a Revisão que ela gera fica sem fonte, e ela quebra a cardinalidade.
+        v["atividades"][1]["entidadesUsadas"] = json!([]);
+        let Err(Recusa::Invalido(_, p)) = migrar(&bytes(&v)) else { panic!("devia recusar") };
+        assert!(p.iter().any(|e| matches!(e, Invalido::Revisao { .. })), "{p:?}");
+        assert!(p.iter().any(|e| matches!(e, Invalido::Cardinalidade { .. })), "{p:?}");
     }
 
     #[test]

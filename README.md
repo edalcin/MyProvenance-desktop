@@ -2,7 +2,7 @@
 
 App desktop stand-alone (Windows x64, Rust/egui) para Registros de Proveniência em JSON. Sucessor da v1 web: https://github.com/edalcin/MyProvenance
 
-Status: versão 1.0. Plano em `docs/versao2.md`, estado em `docs/proximosPassos.md`.
+Status: versão 1.1. Plano em `docs/versao2.md`, estado em `docs/proximosPassos.md`.
 
 ## Instalação (Windows 10/11, 64 bits)
 
@@ -10,7 +10,7 @@ Status: versão 1.0. Plano em `docs/versao2.md`, estado em `docs/proximosPassos.
 2. Abra o arquivo. O instalador não é assinado, então o Windows pode mostrar "O Windows protegeu o computador": clique em **Mais informações** e depois em **Executar assim mesmo**. Para conferir o arquivo antes, compare `Get-FileHash <arquivo>.msi` com o `SHA256SUMS.txt` do Release.
 3. Siga o assistente. A instalação é para todos os usuários e pede permissão de administrador.
 
-**Atualizar**: instale o `.msi` da versão nova por cima. **Desinstalar**: Configurações do Windows → Aplicativos. Nenhum dos dois altera os seus Registros nem a configuração.
+**Atualizar**: em Configurações, clique em "Procurar atualizações" e depois em "Atualizar agora". O app baixa o `.msi`, confere o SHA-256 publicado no GitHub, fecha, instala (o Windows pede a permissão de administrador) e reabre. O app só consulta o GitHub quando você clica. A versão 1.0.0 não tem esse botão: instale o `.msi` novo por cima. **Desinstalar**: Configurações do Windows → Aplicativos. Nenhum dos dois altera os seus Registros nem a configuração.
 
 **Vindo da v1 web**: exporte cada Registro como JSON na v1 e use "Importar da v1…" na Lista.
 
@@ -44,7 +44,7 @@ cargo build --release
 cargo packager --release
 ```
 
-Publicar uma versão: atualizar `version` no `Cargo.toml`, commitar (com o `Cargo.lock`) e enviar a tag `v<versão>`. O CI testa, gera o `.msi`, instala e desinstala no runner, e cria o GitHub Release.
+Publicar uma versão: atualizar `version` no `Cargo.toml`, commitar (com o `Cargo.lock`) e enviar a tag `v<versão>`. O CI testa, gera o `.msi`, instala e desinstala no runner, e cria o GitHub Release. Depois, escreva as notas do Release: o app as mostra em "Procurar atualizações". O Release precisa ter um só `.msi`: é ele que o app baixa.
 
 Repo em drive de rede/mapeado (ex.: `S:`): o `cargo` pode falhar com "Permission denied" ou `LNK1104` porque o `.exe` gerado fica travado. Use um `CARGO_TARGET_DIR` no `C:`. O `cargo packager` não funciona em drive de rede (o WiX não lê caminhos UNC): use um clone em disco local.
 

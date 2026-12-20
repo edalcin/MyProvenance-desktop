@@ -1,6 +1,6 @@
 # MyProvenance — Versão 2 (stand-alone, Rust puro)
 
-> Documento de planejamento. Status: **Etapas 1–5 feitas** (versão 1.0.0). Data: 2026-12-20.
+> Documento de planejamento. Status: **Etapas 1–5 feitas** (versão 1.1.0). Data: 2026-12-20.
 
 ## Objetivo
 
@@ -71,6 +71,7 @@ Futuro opcional: PROV-JSON (W3C) como formato nativo — mais interoperável, ma
 | Ícones | Boxicons vendorizado como fonte (egui 0.37 deixou emoji opt-in; a fonte padrão não tem `→`/`←`) |
 | Arquivos | `directories`, `tempfile`, `rfd` |
 | Migração v1 (HTML→Markdown) | `htmd` |
+| Atualização | `ureq` 3 (Schannel via `native-tls`), `sha2`; GitHub Releases |
 | Empacotamento | `cargo-packager` 0.11 (.msi, WiX baixado automaticamente) |
 
 Release profile: `lto = "fat"`, `codegen-units = 1`, `strip = true`, mais `RUSTFLAGS=-C target-feature=+crt-static`. O protótipo deu 9,65 MB, sem dependência de `VCRUNTIME`. Detalhes: `docs/research/egui-viabilidade.md`.
@@ -109,6 +110,7 @@ src/
   model.rs         # Documento v4, garde, validar() = "Registro válido" (inclui ciclo e cardinalidade/Revisão)
   export.rs        # relatório Markdown + Mermaid (port da v1)
   store.rs         # carregar/ler/gravar/criar, escrita atômica, mtime
+  atualizar.rs     # "Procurar atualizações": GitHub Releases, SHA-256, msiexec ao sair
   config.rs        # %APPDATA%\MyProvenance\config.json (pasta, tema)
   ui/
     mod.rs         # App, barra, Configurações, modais, gravação explícita, propagação de Agente

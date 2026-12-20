@@ -1,6 +1,6 @@
 [package]
 name = "myprovenance"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 description = "Proveniência de conjuntos de dados de pesquisa (W3C PROV), app desktop"
 license = "GPL-3.0-only"
@@ -25,6 +25,9 @@ directories = "6"
 rfd = "0.17"
 # Só na migração 3→4 do "Importar da v1…": descricao HTML (TipTap) → Markdown (ADR-0014).
 htmd = "0.5"
+# "Procurar atualizações" (#25): HTTPS pelo Schannel do Windows (certificados do sistema) e SHA-256 do `.msi`.
+ureq = { version = "3", default-features = false, features = ["native-tls-no-default"] }
+sha2 = "0.11"
 # Layout em camadas do grafo nativo (decisão #15); `egui_graphs` descartado na pesquisa de viabilidade.
 rust-sugiyama = "0.4"
 

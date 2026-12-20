@@ -245,7 +245,26 @@ impl fmt::Display for Invalido {
     }
 }
 
+/// "Registro válido" (ADR-0014). Para no primeiro problema; `problemas` lista todos.
 pub fn validar(d: &Documento) -> Result<(), Invalido> {
+    match problemas(d).into_iter().next() {
+        Some(e) => Err(e),
+        None => Ok(()),
+    }
+}
+
+/// Todos os problemas do documento. Erro de estrutura (limites, ids, referências) vem sozinho: as regras
+/// de domínio só fazem sentido com as referências inteiras.
+pub fn problemas(d: &Documento) -> Vec<Invalido> {
+    if let Err(e) = estrutura(d) {
+        return vec![e];
+    }
+    let mut v = regras(d);
+    v.extend(aciclico(d).err());
+    v
+}
+
+fn estrutura(d: &Documento) -> Result<(), Invalido> {
     d.validate().map_err(Invalido::Limites)?;
     let r = &d.registro;
     if (r.status == Status::Finalizado) != r.finalizado_em.is_some() {
@@ -260,7 +279,7 @@ pub fn validar(d: &Documento) -> Result<(), Invalido> {
     }
     let agentes: HashSet<Uuid> = d.agentes.iter().map(|g| g.id).collect();
     let entidades: HashSet<Uuid> = d.entidades.iter().map(|e| e.id).collect();
-    let atividades: HashMap<Uuid, &Atividade> = d.atividades.iter().map(|a| (a.id, a)).collect();
+    let atividades: HashSet<Uuid> = d.atividades.iter().map(|a| a.id).collect();
     for a in &d.atividades {
         if !agentes.contains(&a.agente_id) {
             return Err(Invalido::AgenteInexistente { atividade: a.id, agente: a.agente_id });
@@ -269,14 +288,24 @@ pub fn validar(d: &Documento) -> Result<(), Invalido> {
             return Err(Invalido::EntidadeUsadaInexistente { atividade: a.id, entidade: u });
         }
     }
-    let mut geradoras: HashSet<Uuid> = HashSet::new();
     for e in &d.entidades {
-        let Some(geradora) = atividades.get(&e.gerada_por_atividade_id) else {
+        if !atividades.contains(&e.gerada_por_atividade_id) {
             return Err(Invalido::GeradoraInexistente { entidade: e.id, atividade: e.gerada_por_atividade_id });
-        };
+        }
         if let Some(rv) = e.revisao_de_id.filter(|rv| !entidades.contains(rv)) {
             return Err(Invalido::RevisaoInexistente { entidade: e.id, revisao: rv });
         }
+    }
+    Ok(())
+}
+
+/// Revisão e cardinalidade. Pressupõe referências já checadas.
+fn regras(d: &Documento) -> Vec<Invalido> {
+    let mut v = Vec::new();
+    let atividades: HashMap<Uuid, &Atividade> = d.atividades.iter().map(|a| (a.id, a)).collect();
+    let mut geradoras: HashSet<Uuid> = HashSet::new();
+    for e in &d.entidades {
+        let geradora = atividades[&e.gerada_por_atividade_id];
         // Derivação/sem relação ignoram revisaoDeId (v1).
         if e.tipo_relacao_origem == Some(TipoRelacaoOrigem::Revisao) {
             let regra = match e.revisao_de_id {
@@ -287,7 +316,7 @@ pub fn validar(d: &Documento) -> Result<(), Invalido> {
                 _ => None,
             };
             if let Some(regra) = regra {
-                return Err(Invalido::Revisao { entidade: e.id, regra });
+                v.push(Invalido::Revisao { entidade: e.id, regra });
             }
         }
         geradoras.insert(geradora.id);
@@ -301,9 +330,9 @@ pub fn validar(d: &Documento) -> Result<(), Invalido> {
             TipoAtividade::Analise if !usa => "Análise usa 1 ou mais Entidades.",
             _ => continue,
         };
-        return Err(Invalido::Cardinalidade { atividade: a.id, regra });
+        v.push(Invalido::Cardinalidade { atividade: a.id, regra });
     }
-    aciclico(d)
+    v
 }
 
 /// Kahn sobre as Atividades: aresta geradora(u) → a para cada u em `a.entidades_usadas`.

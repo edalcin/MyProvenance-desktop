@@ -6,13 +6,14 @@ mod lista;
 mod registro;
 
 use crate::{
+    atualizar::{self, Atualizador, Estado},
     config::{self, Config, Tema},
-    importar,
-    model::{self, Agente, Documento, Status},
+    importar::{self, Recusa},
+    model::{self, Agente, Documento, Invalido, Status},
     store::{self, Arquivo, ErroGravar},
 };
 use eframe::egui::{self, Color32, RichText};
-use egui_commonmark::CommonMarkCache;
+use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use std::path::PathBuf;
 use uuid::Uuid;
 
@@ -56,6 +57,7 @@ pub struct App {
     msg: String,
     /// O usuário já respondeu à pergunta de pendência; o próximo pedido de fechar passa.
     pode_fechar: bool,
+    atualizador: Atualizador,
 }
 
 enum Tela {
@@ -92,6 +94,8 @@ enum Ir {
     Configuracoes,
     Recarregar,
     Fechar,
+    /// Fecha e instala a atualização já baixada.
+    Atualizar,
 }
 
 enum Acao {
@@ -104,6 +108,8 @@ enum Acao {
     PastaPadrao,
     Tema(Tema),
     Importar,
+    ProcurarAtualizacao,
+    BaixarAtualizacao(atualizar::Versao),
 }
 
 enum Modal {
@@ -113,7 +119,8 @@ enum Modal {
     Excluir,
     Conflito { removido: bool },
     Erro(String),
-    Importado { importados: Vec<String>, recusados: Vec<String> },
+    /// `recusados` = linhas de texto: um arquivo pode ocupar várias.
+    Importado { total: usize, importados: Vec<String>, recusados: Vec<String> },
     /// ADR-0013: Agentes editados que outros Registros em Rascunho têm com outros dados. `depois` = destino adiado.
     Propagar { agentes: Vec<(Agente, Vec<Uuid>)>, depois: Option<Ir> },
 }
@@ -136,6 +143,7 @@ impl App {
             ver_avisos: false,
             msg: String::new(),
             pode_fechar: false,
+            atualizador: Atualizador::default(),
         };
         app.recarregar();
         app
@@ -187,6 +195,12 @@ impl App {
             Ir::Novo => self.modal = Some(Modal::Novo(String::new())),
             Ir::Configuracoes => self.tela = Tela::Configuracoes,
             Ir::Recarregar => self.recarregar(),
+            Ir::Atualizar => {
+                if let Estado::Oferecida(msi) = &*self.atualizador.estado() {
+                    atualizar::instalar_ao_sair(msi.clone());
+                }
+                self.executar(ctx, Ir::Fechar);
+            }
             Ir::Fechar => {
                 self.pode_fechar = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -215,6 +229,14 @@ impl App {
                 if let Err(e) = self.cfg.gravar() {
                     self.msg = format!("Tema não gravado no config.json: {e}");
                 }
+            }
+            Acao::ProcurarAtualizacao => {
+                let ctx = ctx.clone();
+                self.atualizador.procurar(move || ctx.request_repaint());
+            }
+            Acao::BaixarAtualizacao(v) => {
+                let ctx = ctx.clone();
+                self.atualizador.baixar(v, move || ctx.request_repaint());
             }
             Acao::Importar => {
                 let dialogo = rfd::FileDialog::new().set_title("Importar da v1").add_filter("JSON da v1", &["json"]);
@@ -395,17 +417,26 @@ impl App {
         // Checa registro.id contra a pasta como está no disco agora (botão só na Lista: sem edição pendente).
         self.recarregar();
         let (mut importados, mut recusados) = (Vec::new(), Vec::new());
+        let total = origens.len();
         for origem in origens {
             match importar::importar(&self.pasta, &origem, &self.arquivos) {
                 Ok(a) => {
                     importados.push(format!("{}: importado como {}", store::nome(&origem), nome(&a)));
                     self.arquivos.push(a);
                 }
+                Err(Recusa::Invalido(doc, erros)) => {
+                    recusados.push(format!("{}: {} problema(s)", store::nome(&origem), erros.len()));
+                    recusados.extend(erros.iter().map(|e| match e {
+                        // O texto de `explicar` para estes dois supõe o formulário aberto.
+                        Invalido::AgenteInexistente { .. } | Invalido::EntidadeUsadaInexistente { .. } => format!("    • {e}"),
+                        _ => format!("    • {}", atividade::explicar(e, &doc)),
+                    }));
+                }
                 Err(e) => recusados.push(format!("{}: {e}", store::nome(&origem))),
             }
         }
-        self.msg = format!("{} importado(s), {} não importado(s)", importados.len(), recusados.len());
-        self.modal = Some(Modal::Importado { importados, recusados });
+        self.msg = format!("{} importado(s), {} não importado(s)", importados.len(), total - importados.len());
+        self.modal = Some(Modal::Importado { total, importados, recusados });
     }
 }
 
@@ -432,6 +463,10 @@ impl eframe::App for App {
         });
         if let Some(a) = acao {
             self.aplicar(&ctx, a);
+        }
+        // Download pronto: fecha e instala, passando antes pela pergunta de pendência, se houver.
+        if self.modal.is_none() && self.atualizador.oferecer() {
+            self.ir(&ctx, Ir::Atualizar);
         }
         self.janela_avisos(&ctx);
         self.modais(&ctx);
@@ -509,7 +544,56 @@ impl App {
             RichText::new("Trocar a pasta não move os arquivos. O app lê só os .json do nível de cima da pasta.").weak(),
         );
         ui.add_space(16.0);
-        ui.label(RichText::new(concat!("MyProvenance ", env!("CARGO_PKG_VERSION"))).weak());
+        ui.strong("Atualizações");
+        ui.label(concat!("Versão instalada: ", env!("CARGO_PKG_VERSION")));
+        acao.or(self.atualizacoes(ui))
+    }
+
+    fn atualizacoes(&mut self, ui: &mut egui::Ui) -> Option<Acao> {
+        let mut acao = None;
+        let estado = self.atualizador.estado();
+        let ocupado = matches!(*estado, Estado::Procurando | Estado::Baixando(..));
+        let procurar = egui::Button::new(format!("{} Procurar atualizações", icone::RECARREGAR));
+        if ui.add_enabled(!ocupado, procurar).on_hover_text("Consulta o GitHub; nenhum dado seu é enviado").clicked() {
+            acao = Some(Acao::ProcurarAtualizacao);
+        }
+        match &*estado {
+            Estado::Parado => {}
+            Estado::Procurando => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label("Procurando…");
+                });
+            }
+            Estado::EmDia => {
+                ui.label("Você já tem a versão mais nova.");
+            }
+            Estado::Nova(v) => {
+                ui.add_space(8.0);
+                ui.strong(format!("Versão {} disponível", v.numero));
+                egui::ScrollArea::vertical().max_height((ui.available_height() - 70.0).max(80.0)).show(ui, |ui| {
+                    CommonMarkViewer::new().show(ui, &mut self.md, &v.novidades);
+                });
+                ui.add_space(6.0);
+                if ui.button(format!("{} Atualizar agora", icone::IMPORTAR)).clicked() {
+                    acao = Some(Acao::BaixarAtualizacao(v.clone()));
+                }
+                ui.label(RichText::new("O app fecha, o Windows pede a permissão de administrador e o app reabre atualizado.").weak());
+            }
+            Estado::Baixando(v, fracao) => {
+                ui.label(format!("Baixando a versão {}…", v.numero));
+                ui.add(egui::ProgressBar::new(*fracao).desired_width(320.0).show_percentage());
+            }
+            Estado::Pronta(_) | Estado::Oferecida(_) => {
+                ui.label("Atualização baixada e conferida.");
+                if ui.button("Fechar e instalar").clicked() {
+                    acao = Some(Acao::Ir(Ir::Atualizar));
+                }
+            }
+            Estado::Erro(e) => {
+                ui.label(RichText::new(e).color(ui.visuals().error_fg_color));
+            }
+        }
         acao
     }
 
@@ -654,7 +738,7 @@ impl App {
                         fechar = true;
                     }
                 }
-                Modal::Importado { importados, recusados } => {
+                Modal::Importado { total, importados, recusados } => {
                     ui.set_width(620.0);
                     ui.heading("Importar da v1");
                     egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
@@ -664,7 +748,7 @@ impl App {
                         }
                         if !recusados.is_empty() {
                             ui.add_space(6.0);
-                            ui.strong(format!("Não importados ({})", recusados.len()));
+                            ui.strong(format!("Não importados ({})", *total - importados.len()));
                             for t in recusados.iter() {
                                 ui.label(RichText::new(t).monospace().small().color(ui.visuals().error_fg_color));
                             }

@@ -1,6 +1,7 @@
 // Release sem janela de console.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod atualizar;
 mod config;
 mod export;
 mod importar;
@@ -20,14 +21,16 @@ fn main() -> eframe::Result {
             .with_min_inner_size([720.0, 480.0]),
         ..Default::default()
     };
-    eframe::run_native(
+    let saida = eframe::run_native(
         "MyProvenance",
         opcoes,
         Box::new(|cc| {
             fontes(&cc.egui_ctx);
             Ok(Box::new(ui::App::new(&cc.egui_ctx)))
         }),
-    )
+    );
+    atualizar::concluir();
+    saida
 }
 
 /// egui 0.37 não traz emoji por padrão: os ícones vêm da fonte Boxicons, como fallback das fontes padrão.

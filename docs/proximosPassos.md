@@ -1,6 +1,6 @@
 # Próximos Passos
 
-## v2 desktop (Rust/egui, só Windows) — versão 1.0.0
+## v2 desktop (Rust/egui, só Windows) — versão 1.1.0
 
 Plano: `docs/versao2.md`. Mapa canônico: [Wayfinder: MyProvenance v2 desktop](https://github.com/edalcin/MyProvenance-desktop/issues/1) (inclui execução até o `.msi` no Release). Estado em 2026-12-20:
 
@@ -22,6 +22,12 @@ Plano: `docs/versao2.md`. Mapa canônico: [Wayfinder: MyProvenance v2 desktop](h
 - [x] Etapa 3 no main (#18): `src/ui/grafo.rs` (aba "Registro | Grafo", variante A do #15, reescrita do protótipo); menu "Exportar" no cabeçalho liga `export.rs` (saiu o `allow(dead_code)`). Smoke com cópia dos 3 Registros reais: grafo 1:1 e "Ajustar à tela", LR grava `direcaoDiagrama` e persiste, clique abre o formulário, Salvar Mermaid/relatório via `rfd`. Bug do #14 achado no smoke e corrigido: Atividade importada com `pacotes: []` (ou texto vazio) abria já "alterada" e pedia Gravar/Descartar ao sair; `Form::de` agora normaliza vazios como os widgets. 34 testes ok. `.exe` release de 10,47 MiB (+0,41 com `rust-sugiyama`).
 - [x] Glossário e ADRs na v2 (#16): `CONTEXT.md` sem Conta, Papel de Acesso, Área administrativa e modo anônimo; novos termos Cadastro de Agentes, Pasta de dados, Revisão/Derivação, Importar da v1, Exportar. Superadas na v2: ADRs 0001, 0004, 0006, 0009, 0011, 0012 (status no topo). Vigentes: 0002, 0003, 0005, 0007, 0008, 0010 (com nota da v2).
 - [x] Etapa 5 (#17): `.github/workflows/ci.yml` testa, compila, gera o `.msi` (`cargo-packager` 0.11.8, WiX 3.11, pt-BR, 4,9 MiB) e o instala/desinstala no runner; a tag `v*` confere a versão do `Cargo.toml` e publica `.msi` + `SHA256SUMS.txt` no GitHub Release. Dependabot mensal (Cargo e Actions). Ícone = logo da v1; versão em Configurações e nas propriedades do `.exe`. Versão **1.0.0**.
+
+- [x] 1.1.0 ([#25](https://github.com/edalcin/MyProvenance-desktop/issues/25)): "Procurar atualizações" em Configurações (`src/atualizar.rs`): consulta o GitHub Releases só no clique; "Atualizar agora" baixa, confere o SHA-256 do GitHub, fecha (com a pergunta de pendência), e um `cmd` oculto roda `msiexec /passive` e reabre o app. Sem assinatura própria (decisão). Também: aviso quando a pasta de dados escolhida não existe; "Importar da v1…" lista todos os problemas com o nome da Entidade/Atividade (`model::problemas`).
+
+**Para depois**: o instalador não leva os avisos de licença das crates Rust. Atualizar `egui`, `eframe` e `egui_extras` sempre juntos (PRs do Dependabot).
+
+**Testar a atualização**: compilar uma cópia com `version` menor no `Cargo.toml`; ela acha o Release publicado. O log do `msiexec` fica em `%TEMP%\MyProvenance`.
 
 **Armadilhas do instalador**: o `UpgradeCode` vem do nome do binário (`myprovenance`); renomeá-lo quebra a atualização. O WiX ignora o `target` dos `resources` do `cargo-packager`: dois arquivos com o mesmo nome colidem (ICE30). `cargo packager` não roda no `S:` (UNC); usar cópia em `C:`.
 
