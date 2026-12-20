@@ -1,6 +1,6 @@
 # Próximos Passos
 
-## v2 desktop (Rust/egui, só Windows) — em andamento
+## v2 desktop (Rust/egui, só Windows) — versão 1.0.0
 
 Plano: `docs/versao2.md`. Mapa canônico: [Wayfinder: MyProvenance v2 desktop](https://github.com/edalcin/MyProvenance-desktop/issues/1) (inclui execução até o `.msi` no Release). Estado em 2026-12-20:
 
@@ -21,15 +21,17 @@ Plano: `docs/versao2.md`. Mapa canônico: [Wayfinder: MyProvenance v2 desktop](h
 - [x] Protótipo do grafo (#15): **variante A**, aba "Registro | Grafo"; nós Entidade + Atividade (cor por tipo, Agente como linha); LR/TD grava `direcaoDiagrama`; `egui::Scene` com vista 1:1 e "Ajustar à tela"; clique na Atividade abre o formulário; menu "Exportar" no cabeçalho (Copiar Mermaid, Salvar relatório/Mermaid `.md`). Layout `rust-sugiyama` 1,6 ms no Mestrado Camila. Protótipo só na tag `prototipo-grafo`. Config do app restaurado.
 - [x] Etapa 3 no main (#18): `src/ui/grafo.rs` (aba "Registro | Grafo", variante A do #15, reescrita do protótipo); menu "Exportar" no cabeçalho liga `export.rs` (saiu o `allow(dead_code)`). Smoke com cópia dos 3 Registros reais: grafo 1:1 e "Ajustar à tela", LR grava `direcaoDiagrama` e persiste, clique abre o formulário, Salvar Mermaid/relatório via `rfd`. Bug do #14 achado no smoke e corrigido: Atividade importada com `pacotes: []` (ou texto vazio) abria já "alterada" e pedia Gravar/Descartar ao sair; `Form::de` agora normaliza vazios como os widgets. 34 testes ok. `.exe` release de 10,47 MiB (+0,41 com `rust-sugiyama`).
 - [x] Glossário e ADRs na v2 (#16): `CONTEXT.md` sem Conta, Papel de Acesso, Área administrativa e modo anônimo; novos termos Cadastro de Agentes, Pasta de dados, Revisão/Derivação, Importar da v1, Exportar. Superadas na v2: ADRs 0001, 0004, 0006, 0009, 0011, 0012 (status no topo). Vigentes: 0002, 0003, 0005, 0007, 0008, 0010 (com nota da v2).
-- [ ] **Próximo:** Etapa 5, CI Windows e `.msi` no GitHub Release (#17).
+- [x] Etapa 5 (#17): `.github/workflows/ci.yml` testa, compila, gera o `.msi` (`cargo-packager` 0.11.8, WiX 3.11, pt-BR, 4,9 MiB) e o instala/desinstala no runner; a tag `v*` confere a versão do `Cargo.toml` e publica `.msi` + `SHA256SUMS.txt` no GitHub Release. Dependabot mensal (Cargo e Actions). Ícone = logo da v1; versão em Configurações e nas propriedades do `.exe`. Versão **1.0.0**.
+
+**Armadilhas do instalador**: o `UpgradeCode` vem do nome do binário (`myprovenance`); renomeá-lo quebra a atualização. O WiX ignora o `target` dos `resources` do `cargo-packager`: dois arquivos com o mesmo nome colidem (ICE30). `cargo packager` não roda no `S:` (UNC); usar cópia em `C:`.
 
 **Dados de teste**: SQLite da v1 em `S:\appsdata\myprovenance\myprovenance.sqlite`, **só leitura**. Copiar o `.sqlite` e o `-wal` para fora do drive e ler a cópia. Para ter Registros reais na v2: gerar o export v3 da cópia (como o `gerarJsonExportado` da v1) e usar "Importar da v1…". Atalho: os 3 Registros já em v4 estão em `OMPtemp\etapa4\dados`; copiar a pasta antes do smoke. Build no `S:`: usar `CARGO_TARGET_DIR=C:/Users/EDalcin/AppData/Local/cargo-target/myprovenance` (o `.exe` fica travado no drive mapeado). `cargo clippy` não está instalado.
 
 **Smoke de UI**: diálogo "Salvar como" do `rfd`: campo do nome = `auto_id 1001`. accesskit expõe os widgets do egui ao UI Automation; `uv run --no-project --with pywinauto --with pillow python <script>` dirige o app e o diálogo do `rfd` (campo "Nome do arquivo" = `auto_id 1148`). Debug build: `Application.start(exe, wait_for_idle=False)`. O `set_focus` pode travar se outra janela tem o foco. Botão fora da área visível (painel com rolagem): `click_input` erra em silêncio; usar `.invoke()`. Antes do smoke, apontar `pastaDados` em `%APPDATA%\MyProvenance\config.json` para uma pasta em OMPtemp e restaurar o config depois.
 
-**Como continuar:** `/wayfinder https://github.com/edalcin/MyProvenance-desktop/issues/1`. Um ticket por sessão.
+**Como publicar uma versão:** ver "Build" no `README.md`.
 
-## Ao publicar o primeiro `.msi`
+## Pendente depois do primeiro `.msi`
 
 - [ ] Arquivar `edalcin/MyProvenance` (Settings → Archive). Antes disso, a v1 recebe só correções de segurança.
 

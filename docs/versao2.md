@@ -1,6 +1,6 @@
 # MyProvenance — Versão 2 (stand-alone, Rust puro)
 
-> Documento de planejamento. Status: **Etapas 1–4 feitas**; falta a Etapa 5 (distribuição). Data: 2026-12-20.
+> Documento de planejamento. Status: **Etapas 1–5 feitas** (versão 1.0.0). Data: 2026-12-20.
 
 ## Objetivo
 
@@ -123,7 +123,7 @@ src/
 2. **Port da lógica** — feita ([Etapa 2](https://github.com/edalcin/MyProvenance-desktop/issues/12)): cardinalidade, Revisão e ciclo em `model::validar`; `export::relatorio` e `export::mermaid` (com o sufixo de `relacao.ts`); `export.ts` sem port, porque o arquivo já é o JSON (`store::serializar`). Os `*.test.ts` da v1 viraram testes Rust.
 3. **Grafo + export** — feito ([Etapa 3](https://github.com/edalcin/MyProvenance-desktop/issues/18), [decisão](https://github.com/edalcin/MyProvenance-desktop/issues/15)): `src/ui/grafo.rs`, aba "Registro | Grafo"; nós Entidade (pílula, Revisão tracejada) e Atividade (cor por tipo, Agente como linha); layout `rust-sugiyama` recalculado só quando o documento muda; LR/TD grava `direcaoDiagrama`; `egui::Scene` 1:1 + "Ajustar à tela"; clique na Atividade abre o formulário; menu "Exportar" no cabeçalho (Copiar Mermaid, Salvar relatório/Mermaid `.md`, da cópia de trabalho).
 4. **Acabamento**: "Importar da v1…" — feito ([Etapa 4](https://github.com/edalcin/MyProvenance-desktop/issues/11), [decisão](https://github.com/edalcin/MyProvenance-desktop/issues/9)): `importar::migrar` (leitor tolerante v1 = whitelist dos campos do zod, `htmd` na `descricao`, `atualizadoEm = finalizadoEm ?? criadoEm`, `direcaoDiagrama = 'TD'`) → `model::validar` → `store::criar`; botão na Lista, `rfd` múltiplo, resumo no fim; recusa id existente na pasta (relida antes), migração inválida e arquivo v4. Tema claro/escuro já entrou na Etapa 1. Sem i18n (ADR-0007 mantida).
-5. **Distribuição**: GitHub Actions `windows-latest`, `.msi` no Release. Assinatura Windows (SmartScreen) e builds macOS/Linux fora do escopo por ora.
+5. **Distribuição** — feita ([Etapa 5](https://github.com/edalcin/MyProvenance-desktop/issues/17)): GitHub Actions `windows-latest`, `.msi` no Release a cada tag `v*`. Assinatura Windows (SmartScreen) e builds macOS/Linux fora do escopo por ora.
 
 ## Decisões pendentes
 
