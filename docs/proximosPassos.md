@@ -2,7 +2,7 @@
 
 ## v2 desktop (Rust/egui, só Windows) — em andamento
 
-Plano: `docs/versao2.md`. Mapa canônico: [Wayfinder: MyProvenance v2 desktop](https://github.com/edalcin/MyProvenance-desktop/issues/1) (inclui execução até o `.msi` no Release). Estado em 2026-12-02:
+Plano: `docs/versao2.md`. Mapa canônico: [Wayfinder: MyProvenance v2 desktop](https://github.com/edalcin/MyProvenance-desktop/issues/1) (inclui execução até o `.msi` no Release). Estado em 2026-12-20:
 
 - [x] Mapa criado e migrado de `edalcin/MyProvenance` para este repo.
 - [x] Viabilidade egui: viável; `docs/research/egui-viabilidade.md`.
@@ -20,7 +20,8 @@ Plano: `docs/versao2.md`. Mapa canônico: [Wayfinder: MyProvenance v2 desktop](h
 - [x] Formulários no `main` (#14): `src/ui/atividade.rs`, painel lateral transacional. "Entidades usadas" com busca e sem `model::descendentes`; data/hora `dd/mm/aaaa hh:mm` no fuso do sistema (grava com offset local); autocomplete de Agente no `model::cadastro` (cópia mais nova vence); depois de Gravar, pergunta "Atualizar todos / Só este" para Agentes editados que outros Registros em Rascunho têm com outros dados (ADR-0013); Finalizado: Atividades gravadas e seus Agentes só para ver. Formulário não aplicado conta como pendência ao sair. 31 testes ok. Smoke com cópia dos 3 Registros reais: busca, descendentes, propagação no disco, Finalizado. `.exe` release de 10,06 MiB.
 - [x] Protótipo do grafo (#15): **variante A**, aba "Registro | Grafo"; nós Entidade + Atividade (cor por tipo, Agente como linha); LR/TD grava `direcaoDiagrama`; `egui::Scene` com vista 1:1 e "Ajustar à tela"; clique na Atividade abre o formulário; menu "Exportar" no cabeçalho (Copiar Mermaid, Salvar relatório/Mermaid `.md`). Layout `rust-sugiyama` 1,6 ms no Mestrado Camila. Protótipo só na tag `prototipo-grafo`. Config do app restaurado.
 - [x] Etapa 3 no main (#18): `src/ui/grafo.rs` (aba "Registro | Grafo", variante A do #15, reescrita do protótipo); menu "Exportar" no cabeçalho liga `export.rs` (saiu o `allow(dead_code)`). Smoke com cópia dos 3 Registros reais: grafo 1:1 e "Ajustar à tela", LR grava `direcaoDiagrama` e persiste, clique abre o formulário, Salvar Mermaid/relatório via `rfd`. Bug do #14 achado no smoke e corrigido: Atividade importada com `pacotes: []` (ou texto vazio) abria já "alterada" e pedia Gravar/Descartar ao sair; `Form::de` agora normaliza vazios como os widgets. 34 testes ok. `.exe` release de 10,47 MiB (+0,41 com `rust-sugiyama`).
-- [ ] **Próximo:** "Atualizar CONTEXT.md e ADRs superadas para a v2" (#16) e Etapa 5 (#17, desbloqueada).
+- [x] Glossário e ADRs na v2 (#16): `CONTEXT.md` sem Conta, Papel de Acesso, Área administrativa e modo anônimo; novos termos Cadastro de Agentes, Pasta de dados, Revisão/Derivação, Importar da v1, Exportar. Superadas na v2: ADRs 0001, 0004, 0006, 0009, 0011, 0012 (status no topo). Vigentes: 0002, 0003, 0005, 0007, 0008, 0010 (com nota da v2).
+- [ ] **Próximo:** Etapa 5, CI Windows e `.msi` no GitHub Release (#17).
 
 **Dados de teste**: SQLite da v1 em `S:\appsdata\myprovenance\myprovenance.sqlite`, **só leitura**. Copiar o `.sqlite` e o `-wal` para fora do drive e ler a cópia. Para ter Registros reais na v2: gerar o export v3 da cópia (como o `gerarJsonExportado` da v1) e usar "Importar da v1…". Atalho: os 3 Registros já em v4 estão em `OMPtemp\etapa4\dados`; copiar a pasta antes do smoke. Build no `S:`: usar `CARGO_TARGET_DIR=C:/Users/EDalcin/AppData/Local/cargo-target/myprovenance` (o `.exe` fica travado no drive mapeado). `cargo clippy` não está instalado.
 

@@ -1,5 +1,7 @@
 # Compartilhamento de edição de Registro entre Contas (papéis Editor/Administrador)
 
+> **Status: superada na v2 desktop**. Sem Contas, não há papéis de acesso nem link público: compartilhar um Registro é enviar o arquivo JSON, que é completo em si mesmo ([ADR-0013](0013-v2-agentes-embutidos-cadastro-derivado.md)). O texto abaixo vale só para a v1 web.
+
 Até aqui um Registro de Proveniência com Conta tinha dono único (`registros.usuario_id`) e a única forma de compartilhamento era o link público somente leitura (ADR — token opaco, sem sessão, sem direito a edição). O usuário pediu para poder convidar outra Conta registrada a editar um Registro junto com ele, mantendo o link público como opção separada.
 
 Decidimos introduzir uma hierarquia de 3 papéis — **Dono** > **Administrador** > **Editor** (docs/especificacao.md §2.6) — em vez de uma permissão binária "pode editar / não pode". Editor cobre o caso comum (editar título/descrição e Atividades/Entidades, respeitando as mesmas regras de Rascunho/Finalizado que já existiam para o dono). Administrador tem paridade total com o dono, inclusive Finalizar, Excluir o Registro, ativar/desativar o link público e gerenciar quem mais tem acesso — só não pode remover o dono nem existe "transferência de dono". Um Registro pode ter vários coeditores, cada um com seu próprio papel; compartilhar de novo com quem já tem acesso apenas atualiza o papel (idempotente, mesmo espírito do link público que mantém o token se já ativo).

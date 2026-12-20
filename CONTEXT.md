@@ -1,15 +1,25 @@
 # MyProvenance
 
-Ferramenta web para documentar a proveniência (origem, transformação e análise) de conjuntos de dados de pesquisa, sem armazenar os dados em si — apenas os registros descritivos dos eventos, seguindo o modelo W3C PROV (Entidades, Atividades, Agentes).
+App desktop monousuário para documentar a proveniência (origem, transformação e análise) de conjuntos de dados de pesquisa, sem armazenar os dados em si: apenas os registros descritivos dos eventos, seguindo o modelo W3C PROV (Entidades, Atividades, Agentes).
 
 ## Language
 
+### Proveniência
+
+**Registro de Proveniência**:
+Container de nível mais alto: um grafo de Entidades e Atividades, com título (obrigatório) e descrição (opcional) próprios. Corresponde a exatamente um arquivo JSON na Pasta de dados, completo em si mesmo: enviar o arquivo é compartilhar o Registro. Pode ter mais de uma Entidade-raiz (Criação) quando Transformações combinam dados de origens diferentes.
+_Avoid_: Projeto (reservado ao projeto de pesquisa externo, maior que a ferramenta), Sessão
+
+**Rascunho / Finalizado**:
+Os dois estados de um Registro de Proveniência. Rascunho: edição livre de Entidades e Atividades. Finalizado: atingido só por ação explícita do usuário e sem volta; as Entidades e Atividades existentes ficam imutáveis, e só é possível adicionar novas. Título e descrição continuam editáveis. É uma regra do app contra alteração acidental, não uma garantia contra edição do arquivo fora dele.
+_Avoid_: Publicado, Bloqueado, Travado
+
 **Entidade**:
-Registro de metadados que descreve um artefato/versão de um conjunto de dados (ex.: nome, descrição, formato, localização). Nunca contém o dado de pesquisa em si — apenas informações sobre ele, inseridas manualmente pelo usuário. Cada Atividade de Criação ou Transformação gera uma nova Entidade (nova versão).
-_Avoid_: Dataset (usar só para o dado real, fora do sistema), Arquivo
+Registro de metadados que descreve um artefato/versão de um conjunto de dados (ex.: nome, descrição, formato, localização). Nunca contém o dado de pesquisa em si, apenas informações sobre ele, inseridas manualmente pelo usuário. Toda Entidade é gerada por exatamente uma Atividade do mesmo Registro.
+_Avoid_: Dataset (usar só para o dado real, fora do sistema), Arquivo (usar só para o arquivo JSON do Registro)
 
 **Atividade**:
-Registro manual, preenchido pelo usuário via formulário, de um processo que usa e/ou gera Entidades. Três tipos — Criação, Transformação, Análise — cada um com regra própria de cardinalidade de entrada/saída (ver abaixo).
+Registro manual, preenchido pelo usuário via formulário, de um processo que usa e/ou gera Entidades, sob responsabilidade de um Agente. Três tipos (Criação, Transformação, Análise), cada um com regra própria de cardinalidade de entrada/saída.
 _Avoid_: Evento
 
 **Criação**:
@@ -21,26 +31,28 @@ Atividade que usa 1 ou mais Entidades existentes e gera 1 ou mais Entidades nova
 **Análise**:
 Atividade que usa 1 ou mais Entidades existentes e gera 0 ou mais Entidades novas. A saída (ex.: relatório, figura, resultado estatístico) é opcional e pode ser mais de um artefato.
 
+**Revisão / Derivação**:
+As duas relações opcionais que qualificam a origem de uma Entidade gerada. Revisão: a Entidade é uma nova versão de uma Entidade específica, que precisa estar entre as usadas pela Atividade geradora. Derivação: a Entidade foi obtida a partir das entradas, sem ser nova versão de uma delas.
+
+### Agentes
+
 **Agente**:
-Registro cadastrado e reutilizável (por conta, quando há conta — ver abaixo) que identifica quem ou o que é responsável por uma Atividade: Pessoa, Instituição ou Software. Selecionado via autocomplete a partir de um cadastro, nunca redigitado — evita duplicidade e inconsistência de nomes entre Atividades.
-_Avoid_: Autor
+Quem ou o que é responsável por uma Atividade: Pessoa, Instituição ou Software. Cada Registro leva a própria cópia dos Agentes que usa; a mesma identidade pode aparecer em vários Registros.
+_Avoid_: Autor, Usuário
 
-**Registro de Proveniência**:
-Container de nível mais alto: um grafo de Entidades e Atividades, com título (obrigatório) e descrição (opcional) próprios. Anônimo (sem conta): vive só na memória do navegador, exportado/importado como JSON. Com conta: persistido no SQLite, escopado à conta. Sempre exportável como JSON e renderizado como diagrama Mermaid + relatório. Pode ter mais de uma Entidade-raiz (Criação) quando Transformações combinam dados de origens diferentes.
-_Avoid_: Projeto (reservado ao projeto de pesquisa externo, maior que a ferramenta), Sessão
+**Cadastro de Agentes**:
+Conjunto dos Agentes conhecidos, derivado dos Registros da Pasta de dados e oferecido no autocomplete para evitar redigitação e nomes inconsistentes. Não existe por si só: um Agente sai do cadastro quando nenhum Registro o usa. Se as cópias divergem, vale a do Registro atualizado por último.
 
-**Conta**:
-Cadastro opcional de acesso (username + PIN numérico de 6 dígitos) que faz os Registros e Agentes de um usuário persistirem automaticamente entre visitas. Agentes ficam sempre isolados por Conta. Registros também são isolados por padrão, mas podem ser compartilhados para edição com outras Contas — ver **Papel de Acesso**. Sem conta (modo padrão, "anônimo"), nada é salvo no servidor — o usuário exporta/importa JSON manualmente para continuar depois.
-_Avoid_: Usuário (usar "Conta" para o cadastro de acesso; "Agente" continua sendo quem realizou a Atividade, mesmo com Conta ativa), Login
+### Armazenamento
 
-**Papel de Acesso**:
-Nível de permissão de uma Conta sobre um Registro de Proveniência compartilhado, hierarquia Dono > Administrador > Editor (docs/especificacao.md §2.6). Dono é sempre quem criou o Registro. Administrador tem paridade total com o Dono, exceto ser removido. Editor edita título/descrição e Atividades/Entidades, mas não finaliza, exclui, nem gerencia compartilhamento. Distinto do link público de leitura (compartilhamento sem Conta, sem edição).
-_Avoid_: Permissão, Role, Nível de acesso
+**Pasta de dados**:
+A única pasta ativa, escolhida pelo usuário, cujos arquivos JSON são os Registros de Proveniência que o app mostra. Os arquivos são a fonte de verdade, não uma exportação.
+_Avoid_: Banco de dados, Workspace
 
-**Rascunho / Finalizado**:
-Os dois estados de um Registro de Proveniência. Rascunho: edição livre de Entidades e Atividades. Finalizado: atingido só por ação explícita do usuário (botão "Finalizar"); a partir daí o histórico existente é imutável, só é possível adicionar novas Entidades/Atividades. Exportar o JSON não finaliza (ADR-0010) — serve de backup/arquivo portátil, inclusive para quem usa sem Conta.
-_Avoid_: Publicado, Bloqueado, Travado
+**Importar da v1**:
+Ação explícita que converte um JSON exportado pelo MyProvenance web (v1) em um Registro novo na Pasta de dados. Nunca altera o arquivo de origem nem substitui um Registro existente.
+_Avoid_: Upload, Restaurar
 
-**Área administrativa**:
-Painel global (`/admin`, docs/especificacao.md §9), protegido por uma senha única de instância (`ADM_PWD`) — não é o mesmo conceito que o papel **Administrador** de um Registro (esse é por Conta, escopado a um único Registro compartilhado; a Área administrativa enxerga/edita todas as Contas, Registros, Agentes e compartilhamentos do servidor, mais backup/restauração do SQLite inteiro).
-_Avoid_: Admin (ambíguo com o papel de acesso — sempre escrever "Área administrativa" por extenso na documentação)
+**Exportar**:
+Gerar, a partir de um Registro, um relatório Markdown ou um diagrama Mermaid para uso fora do app. Nunca altera nem finaliza o Registro.
+_Avoid_: usar "exportar" para o JSON do Registro, que já é o próprio arquivo

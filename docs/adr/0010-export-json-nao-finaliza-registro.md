@@ -5,3 +5,5 @@ ADR-0003 decidiu que "Finalizado" é atingido na primeira exportação do JSON o
 Decidimos que `GET /registros/:id/export.json` (e o equivalente da sessão anônima, `sessaoAnonima.obterRegistroDetalhado` + `exportarComoArquivo`) nunca muda `status`/`finalizadoEm` — exportar é sempre uma operação de leitura, sem efeito colateral no Registro. Finalizar continua sendo exclusivamente a ação explícita do botão "Finalizar" (`POST /registros/:id/finalizar`, ou `sessaoAnonima.finalizarRegistro`). O diálogo de confirmação que avisava "exportar finaliza" (`confirm.export_finalizes`) foi removido — não há mais efeito a confirmar.
 
 Alternativa rejeitada: manter o gatilho automático mas avisar melhor no diálogo — rejeitada porque o problema é a acoplagem em si (duas ações do usuário — "quero uma cópia" e "quero travar o histórico" — não deveriam compartilhar um único gesto), não a clareza do aviso.
+
+**Na v2 desktop**: o princípio continua vigente (exportar nunca finaliza nem altera o Registro). Não há export de JSON, porque o arquivo do Registro já é o JSON ([ADR-0014](0014-v2-formato-json-schemaversion-4.md)); "Exportar" gera só o relatório Markdown e o Mermaid.

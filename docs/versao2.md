@@ -1,6 +1,6 @@
 # MyProvenance — Versão 2 (stand-alone, Rust puro)
 
-> Documento de planejamento. Status: **Etapas 1 e 2 feitas** (crate na raiz); da Etapa 4, o "Importar da v1…" está feito. Data: 2026-11-07.
+> Documento de planejamento. Status: **Etapas 1–4 feitas**; falta a Etapa 5 (distribuição). Data: 2026-12-20.
 
 ## Objetivo
 
