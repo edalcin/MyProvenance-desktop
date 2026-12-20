@@ -22,7 +22,7 @@ pub(super) struct Estado {
     cache: Option<(u64, Layout)>,
     /// Nó sob o mouse no quadro anterior: realça as arestas dele.
     hover: Option<usize>,
-    /// Próximo quadro mostra o grafo inteiro; senão, 1:1 a partir do canto.
+    /// Próximo quadro mostra o grafo inteiro; senão, 1:1 a partir do primeiro nó.
     tudo: bool,
 }
 
@@ -153,6 +153,26 @@ fn calcular(tamanhos: &[Vec2], arestas: &[Aresta], dir: Direcao) -> Layout {
     Layout { centro, caixa }
 }
 
+/// Vista 1:1 com o primeiro nó da primeira camada no começo da tela, centralizado na transversal. O canto da caixa
+/// não serve: num grafo largo, os nós ficam longe dele e a tela abre vazia.
+fn vista_inicial(lay: &Layout, tamanhos: &[Vec2], dir: Direcao, tela: Vec2) -> Rect {
+    const MARGEM: f32 = 30.0;
+    let inicio = |i: usize| {
+        let r = Rect::from_center_size(lay.centro[i], tamanhos[i]);
+        if dir == Direcao::LR { r.left() } else { r.top() }
+    };
+    let Some(raiz) = (0..tamanhos.len()).min_by(|&a, &b| inicio(a).total_cmp(&inicio(b))) else {
+        return Rect::from_min_size(lay.caixa.min, tela);
+    };
+    let c = lay.centro[raiz];
+    let min = if dir == Direcao::LR {
+        Pos2::new(inicio(raiz) - MARGEM, c.y - tela.y / 2.0)
+    } else {
+        Pos2::new(c.x - tela.x / 2.0, inicio(raiz) - MARGEM)
+    };
+    Rect::from_min_size(min, tela)
+}
+
 /// Barra (direção, ajustar, legenda) e o grafo. `sujo` marca a troca de direção como edição não gravada.
 /// `aberta` = Atividade no formulário (realçada). Devolve a Atividade clicada.
 pub(super) fn mostrar(ui: &mut egui::Ui, st: &mut Estado, d: &mut Documento, sujo: &mut bool, aberta: Option<Uuid>) -> Option<Uuid> {
@@ -215,10 +235,13 @@ pub(super) fn mostrar(ui: &mut egui::Ui, st: &mut Estado, d: &mut Documento, suj
         st.cena = if std::mem::take(&mut st.tudo) {
             lay.caixa.expand(40.0)
         } else {
-            Rect::from_min_size(lay.caixa.min - Vec2::splat(30.0), ui.available_size())
+            vista_inicial(lay, &tamanhos, d.registro.direcao_diagrama, ui.available_size())
         };
     }
 
+    // "Ajustar à tela" precisa caber mesmo num grafo com mais de 10 telas de largura.
+    let caber = (ui.available_size() / lay.caixa.expand(40.0).size()).min_elem();
+    let zoom = 0.1f32.min(caber)..=2.0;
     let lr = d.registro.direcao_diagrama == Direcao::LR;
     let realce = ui.visuals().selection.stroke.color;
     let ret = |i: usize| Rect::from_center_size(lay.centro[i], tamanhos[i]);
@@ -226,7 +249,7 @@ pub(super) fn mostrar(ui: &mut egui::Ui, st: &mut Estado, d: &mut Documento, suj
     let mut hover = None;
     let mut clicada = None;
     egui::Frame::canvas(ui.style()).inner_margin(0.0).show(ui, |ui| {
-        egui::Scene::new().zoom_range(0.1..=2.0).show(ui, &mut st.cena, |ui| {
+        egui::Scene::new().zoom_range(zoom).show(ui, &mut st.cena, |ui| {
             let p = ui.painter();
             // Arestas antes: ficam embaixo dos nós.
             for a in &arestas {
@@ -312,6 +335,21 @@ mod tests {
         let revisoes = d.entidades.iter().filter(|e| e.tipo_relacao_origem == Some(TipoRelacaoOrigem::Revisao)).count();
         assert!(revisoes > 0);
         assert_eq!(arestas.iter().filter(|a| a.tracejada).count(), revisoes);
+    }
+
+    /// Regressão: num grafo largo, a vista abria no canto da caixa, longe de todos os nós (tela em branco).
+    #[test]
+    fn vista_inicial_mostra_um_no_inteiro_em_grafo_largo() {
+        // Uma Entidade usada por 40 Atividades: a raiz fica no meio de uma camada bem mais larga que a tela.
+        let tamanhos = vec![Vec2::new(LARGURA, 50.0); 41];
+        let arestas: Vec<_> = (1..41).map(|para| Aresta { de: 0, para, tracejada: false }).collect();
+        let tela = Vec2::new(1000.0, 600.0);
+        for dir in [Direcao::LR, Direcao::TD] {
+            let lay = calcular(&tamanhos, &arestas, dir);
+            let raiz = Rect::from_center_size(lay.centro[0], tamanhos[0]);
+            assert!(!Rect::from_min_size(lay.caixa.min, tela).intersects(raiz), "{dir:?}: o caso não reproduz o defeito");
+            assert!(vista_inicial(&lay, &tamanhos, dir, tela).contains_rect(raiz), "{dir:?}");
+        }
     }
 
     #[test]
