@@ -1,0 +1,88 @@
+# Push/PR: testes, build release e .msi (artefato). Tag v*: o mesmo, e publica o .msi no GitHub Release.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Conferir se a tag bate com a versão do Cargo.toml
+        if: github.ref_type == 'tag'
+        run: |
+          $versao = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ($env:GITHUB_REF_NAME -ne "v$versao") { throw "tag $env:GITHUB_REF_NAME, Cargo.toml $versao" }
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+
+      - name: Instalar cargo-packager
+        run: |
+          if (-not (Get-Command cargo-packager -ErrorAction SilentlyContinue)) {
+            cargo install cargo-packager --version 0.11.8 --locked
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+      - name: Gerar o .msi
+        run: cargo packager --release
+
+      - name: Instalar e desinstalar o .msi
+        run: |
+          $msi = (Get-Item target/instalador/*.msi).FullName
+          $exe = "$env:ProgramFiles\MyProvenance\myprovenance.exe"
+          $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /norestart /l*v instalar.log" -Wait -PassThru
+          if ($p.ExitCode) { Get-Content instalar.log -Tail 60; throw "instalação: $($p.ExitCode)" }
+          if (-not (Test-Path $exe)) { throw "$exe não foi instalado" }
+          (Get-Item $exe).VersionInfo | Format-List ProductName, ProductVersion
+          $p = Start-Process msiexec -ArgumentList "/x `"$msi`" /qn /norestart" -Wait -PassThru
+          if ($p.ExitCode) { throw "desinstalação: $($p.ExitCode)" }
+          if (Test-Path $exe) { throw "$exe continua instalado" }
+
+      - name: SHA-256
+        working-directory: target/instalador
+        run: |
+          Get-Item *.msi | ForEach-Object {
+            "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" | Tee-Object SHA256SUMS.txt
+          }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: instalador
+          path: |
+            target/instalador/*.msi
+            target/instalador/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: instalador
+      - name: Publicar o GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" *.msi SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --verify-tag --title "MyProvenance ${GITHUB_REF_NAME#v}" --generate-notes

@@ -15,6 +15,7 @@ fn main() -> eframe::Result {
     let opcoes = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("MyProvenance")
+            .with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../assets/icone.png")).expect("assets/icone.png é um PNG válido"))
             .with_inner_size([1200.0, 760.0])
             .with_min_inner_size([720.0, 480.0]),
         ..Default::default()

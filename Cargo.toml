@@ -1,8 +1,11 @@
 [package]
 name = "myprovenance"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 description = "Proveniência de conjuntos de dados de pesquisa (W3C PROV), app desktop"
+license = "GPL-3.0-only"
+authors = ["Eduardo Dalcin"]
+repository = "https://github.com/edalcin/MyProvenance-desktop"
 publish = false
 
 [dependencies]
@@ -24,6 +27,23 @@ rfd = "0.17"
 htmd = "0.5"
 # Layout em camadas do grafo nativo (decisão #15); `egui_graphs` descartado na pesquisa de viabilidade.
 rust-sugiyama = "0.4"
+
+[build-dependencies]
+# Ícone e versão nas propriedades do .exe (Explorer, barra de tarefas).
+winresource = { version = "0.1", default-features = false }
+
+# `cargo build --release` e depois `cargo packager --release` geram o .msi. O UpgradeCode do MSI vem do nome do binário: renomeá-lo quebra a atualização.
+[package.metadata.packager]
+product-name = "MyProvenance"
+identifier = "in.dalc.myprovenance"
+publisher = "Eduardo Dalcin"
+formats = ["wix"]
+icons = ["assets/icone.ico"]
+resources = ["LICENSE", "assets/boxicons/LICENSE-boxicons.txt"]
+out-dir = "target/instalador"
+
+[package.metadata.packager.wix]
+languages = ["pt-BR"]
 
 [profile.release]
 lto = "fat"

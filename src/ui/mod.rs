@@ -499,6 +499,8 @@ impl App {
         ui.label(
             RichText::new("Trocar a pasta não move os arquivos. O app lê só os .json do nível de cima da pasta.").weak(),
         );
+        ui.add_space(16.0);
+        ui.label(RichText::new(concat!("MyProvenance ", env!("CARGO_PKG_VERSION"))).weak());
         acao
     }
 
