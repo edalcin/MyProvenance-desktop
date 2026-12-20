@@ -1,6 +1,6 @@
 # Próximos Passos
 
-## v2 desktop (Rust/egui, só Windows) — versão 1.1.2
+## v2 desktop (Rust/egui, só Windows) — versão 1.2.0
 
 Plano: `docs/versao2.md`. Mapa canônico: [Wayfinder: MyProvenance v2 desktop](https://github.com/edalcin/MyProvenance-desktop/issues/1) (inclui execução até o `.msi` no Release). Estado em 2026-12-20:
 
@@ -26,6 +26,7 @@ Plano: `docs/versao2.md`. Mapa canônico: [Wayfinder: MyProvenance v2 desktop](h
 - [x] 1.1.0 ([#25](https://github.com/edalcin/MyProvenance-desktop/issues/25)): "Procurar atualizações" em Configurações (`src/atualizar.rs`): consulta o GitHub Releases só no clique; "Atualizar agora" baixa, confere o SHA-256 do GitHub, fecha (com a pergunta de pendência), e um `cmd` oculto roda `msiexec /passive` e reabre o app. Sem assinatura própria (decisão). Também: aviso quando a pasta de dados escolhida não existe; "Importar da v1…" lista todos os problemas com o nome da Entidade/Atividade (`model::problemas`).
 - [x] 1.1.1: a aba Grafo abria em branco em Registro grande, porque a vista começava no canto da caixa do layout; agora começa no primeiro nó (`vista_inicial`). "Ajustar à tela" cabe em grafo de qualquer tamanho.
 - [x] 1.1.2: com o formulário da Atividade aberto, a lista era desenhada por cima do painel. Agora o resumo quebra linha na largura da coluna (`Label::wrap`, o `Grid` não quebra sozinho) e a coluna esquerda é recortada na borda do painel (`shrink_clip_rect`).
+- [x] 1.2.0: clicar no texto da Atividade na lista abre os detalhes no painel, só para ver (`detalhes` em `src/ui/atividade.rs`), com "Editar" e "Fechar" no topo. Finalizado usa a mesma visualização, no lugar do formulário desabilitado. No Grafo, o clique continua abrindo o formulário.
 
 **Para depois**: o instalador não leva os avisos de licença das crates Rust. Atualizar `egui`, `eframe` e `egui_extras` sempre juntos (PRs do Dependabot).
 

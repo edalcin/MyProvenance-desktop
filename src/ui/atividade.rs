@@ -1,5 +1,6 @@
 //! Formulário de Atividade no painel lateral (decisão #13, variante B). Transacional: o formulário tem
 //! rascunho próprio; a cópia de trabalho só muda no "Aplicar", que só libera com `validar` ok no documento aplicado.
+//! Clicar na Atividade na lista abre os detalhes, só para ver; "Editar" abre o formulário.
 //! Registro Finalizado: Atividades já gravadas abrem só para ver; Atividades novas continuam livres.
 use super::{Edicao, data, icone};
 use crate::{
@@ -25,6 +26,8 @@ struct Campos {
 
 pub(super) struct Form {
     nova: bool,
+    /// Mostra os detalhes em vez dos campos.
+    ver: bool,
     c: Campos,
     orig: Campos,
     editar_agente: bool,
@@ -34,12 +37,13 @@ pub(super) struct Form {
 
 enum Saida {
     Fechar,
+    Editar,
     Aplicar(Documento),
 }
 
 impl Form {
     fn com(nova: bool, c: Campos) -> Self {
-        Self { nova, orig: c.clone(), c, editar_agente: false, busca_agente: String::new(), busca_usadas: String::new() }
+        Self { nova, ver: false, orig: c.clone(), c, editar_agente: false, busca_agente: String::new(), busca_usadas: String::new() }
     }
 
     fn nova() -> Self {
@@ -195,7 +199,7 @@ fn resumo(d: &Documento, at: &Atividade) -> String {
     format!("{} · {} · {agente}   usa [{}] · gera [{}]", at.tipo.rotulo(), data(&at.data_hora), nomes(usa), nomes(gera))
 }
 
-/// Lista de Atividades da tela do Registro; cada linha abre o formulário no painel.
+/// Lista de Atividades da tela do Registro: clicar no texto abre os detalhes no painel; "Editar", o formulário.
 /// `fixo` = versão gravada, só quando o Registro está Finalizado.
 pub(super) fn lista(ui: &mut egui::Ui, e: &mut Edicao, fixo: Option<&Documento>) {
     let livre = !e.form.as_ref().is_some_and(Form::alterado);
@@ -212,20 +216,30 @@ pub(super) fn lista(ui: &mut egui::Ui, e: &mut Edicao, fixo: Option<&Documento>)
     }
     egui::Grid::new("atividades").striped(true).num_columns(2).show(ui, |ui| {
         for at in &e.doc.atividades {
-            let aberta = e.form.as_ref().is_some_and(|f| f.c.at.id == at.id);
-            let ver = fixo.is_some_and(|d| d.atividades.iter().any(|x| x.id == at.id));
-            let (ic, t) = if ver { (icone::VISUALIZAR, "Ver") } else { (icone::EDITAR, "Editar") };
-            if ui.add_enabled(livre, egui::Button::selectable(aberta, format!("{ic} {t}"))).on_disabled_hover_text(OCUPADO).clicked() {
-                abrir = Some(at.id);
+            let modo = e.form.as_ref().filter(|f| f.c.at.id == at.id).map(|f| f.ver);
+            let fixa = gravada(fixo, at.id);
+            let (ic, t) = if fixa { (icone::VISUALIZAR, "Ver") } else { (icone::EDITAR, "Editar") };
+            let b = egui::Button::selectable(modo == Some(fixa), format!("{ic} {t}"));
+            if ui.add_enabled(livre, b).on_disabled_hover_text(OCUPADO).clicked() {
+                abrir = Some((at.id, fixa));
             }
-            // Grid não quebra linha sozinho: sem isto, o texto longo invade o painel do formulário.
-            ui.add(egui::Label::new(resumo(&e.doc, at)).wrap());
+            // `wrap`: o Grid não quebra linha sozinho, e o texto longo invadiria o painel do formulário.
+            // Com o formulário alterado, o texto não abre nada, mas continua legível (sem `add_enabled`).
+            let b = ui.add(egui::Button::selectable(modo == Some(true), resumo(&e.doc, at)).wrap());
+            if b.on_hover_text(if livre { "Ver detalhes" } else { OCUPADO }).clicked() && livre {
+                abrir = Some((at.id, true));
+            }
             ui.end_row();
         }
     });
-    if let Some(id) = abrir {
-        e.form = Form::de(&e.doc, id);
+    if let Some((id, ver)) = abrir {
+        e.form = Form::de(&e.doc, id).map(|f| Form { ver, ..f });
     }
+}
+
+/// Atividade já gravada num Registro Finalizado: histórico, só para ver.
+fn gravada(fixo: Option<&Documento>, id: Uuid) -> bool {
+    fixo.is_some_and(|d| d.atividades.iter().any(|a| a.id == id))
 }
 
 /// Atividade que está no formulário aberto.
@@ -243,84 +257,84 @@ pub(super) fn abrir(e: &mut Edicao, id: Uuid) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// Painel à direita com o formulário aberto; a tela do Registro continua visível.
+/// Painel à direita com os detalhes ou o formulário da Atividade aberta; a tela do Registro continua visível.
 pub(super) fn painel(ui: &mut egui::Ui, e: &mut Edicao, arquivos: &[Arquivo], fixo: Option<&Documento>) {
     let Some(f) = &mut e.form else { return };
     let mut saida = None;
+    let fixa = gravada(fixo, f.c.at.id);
+    let ver = f.ver || fixa;
     egui::Panel::right("form-atividade").resizable(true).default_size(520.0).min_size(380.0).show(ui, |ui| {
         ui.heading(f.titulo());
-        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| saida = formulario(ui, f, &e.doc, arquivos, fixo));
+        if ver {
+            saida = barra_detalhes(ui, fixa);
+        }
+        // Rolagem própria de cada Atividade e modo: abrir outra começa do topo.
+        egui::ScrollArea::vertical().id_salt((f.c.at.id, ver)).auto_shrink(false).show(ui, |ui| {
+            if ver {
+                detalhes(ui, &f.orig, &e.doc);
+            } else {
+                saida = formulario(ui, f, &e.doc, arquivos, fixo);
+            }
+        });
     });
     match saida {
         Some(Saida::Aplicar(d)) => (e.doc, e.sujo, e.form) = (d, true, None),
         Some(Saida::Fechar) => e.form = None,
+        Some(Saida::Editar) => f.ver = false,
         None => {}
     }
 }
 
 fn formulario(ui: &mut egui::Ui, f: &mut Form, doc: &Documento, arquivos: &[Arquivo], fixo: Option<&Documento>) -> Option<Saida> {
-    let bloqueada = fixo.is_some_and(|d| d.atividades.iter().any(|a| a.id == f.c.at.id));
-    if bloqueada {
-        ui.colored_label(
-            ui.visuals().warn_fg_color,
-            "Registro Finalizado: esta Atividade já está gravada e não muda mais. Só dá para adicionar Atividades novas.",
-        );
-    }
     let proibidas = model::descendentes(doc, f.c.at.id);
     let disp: Vec<(Uuid, String)> =
         doc.entidades.iter().filter(|e| !proibidas.contains(&e.id)).map(|e| (e.id, rotulo_entidade(doc, e))).collect();
-    ui.add_enabled_ui(!bloqueada, |ui| {
-        ui.strong("Agente responsável");
-        let cad = cadastro(arquivos, doc);
-        if let Some(g) = escolher_agente(ui, f.c.agente.as_ref(), &cad, &mut f.busca_agente) {
-            // Agente recém-criado: abre os dados para completar.
-            f.editar_agente = !cad.iter().any(|(x, _)| x.id == g.id);
-            f.c.agente = Some(g);
-        }
-        if let Some(g) = &mut f.c.agente {
-            if fixo.is_some_and(|d| d.agentes.iter().any(|x| x.id == g.id)) {
-                ui.label(RichText::new("Dados do Agente fixos: ele já está no histórico deste Registro Finalizado.").weak().small());
-            } else {
-                ui.toggle_value(&mut f.editar_agente, format!("{} Dados do Agente", icone::EDITAR));
-                if f.editar_agente {
-                    let id = doc.registro.id;
-                    let em_rascunho = arquivos
-                        .iter()
-                        .filter(|a| a.doc.registro.id != id && a.doc.registro.status == Status::Rascunho)
-                        .filter(|a| a.doc.agentes.iter().any(|x| x.id == g.id))
-                        .count();
-                    campos_agente(ui, g, em_rascunho);
-                }
+    ui.strong("Agente responsável");
+    let cad = cadastro(arquivos, doc);
+    if let Some(g) = escolher_agente(ui, f.c.agente.as_ref(), &cad, &mut f.busca_agente) {
+        // Agente recém-criado: abre os dados para completar.
+        f.editar_agente = !cad.iter().any(|(x, _)| x.id == g.id);
+        f.c.agente = Some(g);
+    }
+    if let Some(g) = &mut f.c.agente {
+        if fixo.is_some_and(|d| d.agentes.iter().any(|x| x.id == g.id)) {
+            ui.label(RichText::new("Dados do Agente fixos: ele já está no histórico deste Registro Finalizado.").weak().small());
+        } else {
+            ui.toggle_value(&mut f.editar_agente, format!("{} Dados do Agente", icone::EDITAR));
+            if f.editar_agente {
+                let id = doc.registro.id;
+                let em_rascunho = arquivos
+                    .iter()
+                    .filter(|a| a.doc.registro.id != id && a.doc.registro.status == Status::Rascunho)
+                    .filter(|a| a.doc.agentes.iter().any(|x| x.id == g.id))
+                    .count();
+                campos_agente(ui, g, em_rascunho);
             }
         }
-        ui.separator();
-        ui.strong("Atividade");
-        campos_atividade(ui, &mut f.c, &disp, &mut f.busca_usadas);
-        ui.separator();
-        geradas(ui, &mut f.c, &disp, doc);
-    });
+    }
+    ui.separator();
+    ui.strong("Atividade");
+    campos_atividade(ui, &mut f.c, &disp, &mut f.busca_usadas);
+    ui.separator();
+    geradas(ui, &mut f.c, &disp, doc);
     ui.separator();
     let r = f.aplicado(doc);
-    if !bloqueada {
-        match &r {
-            Err(msg) => drop(ui.colored_label(ui.visuals().error_fg_color, format!("{} {msg}", icone::AVISO))),
-            Ok(_) => drop(ui.label(RichText::new("Pronto para aplicar.").color(egui::Color32::from_rgb(60, 160, 90)))),
-        }
+    match &r {
+        Err(msg) => drop(ui.colored_label(ui.visuals().error_fg_color, format!("{} {msg}", icone::AVISO))),
+        Ok(_) => drop(ui.label(RichText::new("Pronto para aplicar.").color(egui::Color32::from_rgb(60, 160, 90)))),
     }
     let mut saida = None;
     ui.horizontal(|ui| {
-        if !bloqueada {
-            let rot = if f.nova { "Adicionar Atividade" } else { "Aplicar" };
-            if ui.add_enabled(r.is_ok(), egui::Button::new(rot)).clicked()
-                && let Ok(d) = r
-            {
-                saida = Some(Saida::Aplicar(d));
-            }
+        let rot = if f.nova { "Adicionar Atividade" } else { "Aplicar" };
+        if ui.add_enabled(r.is_ok(), egui::Button::new(rot)).clicked()
+            && let Ok(d) = r
+        {
+            saida = Some(Saida::Aplicar(d));
         }
-        if ui.button(if bloqueada { "Fechar" } else { "Cancelar" }).clicked() {
+        if ui.button("Cancelar").clicked() {
             saida = Some(Saida::Fechar);
         }
-        if !f.nova && !bloqueada {
+        if !f.nova {
             let ex = excluida(doc, f.c.at.id);
             let rot = RichText::new(format!("{} Excluir Atividade", icone::EXCLUIR)).color(ui.visuals().error_fg_color);
             let b = ui.add_enabled(ex.is_ok(), egui::Button::new(rot));
@@ -336,6 +350,88 @@ fn formulario(ui: &mut egui::Ui, f: &mut Form, doc: &Documento, arquivos: &[Arqu
         }
     });
     saida
+}
+
+fn barra_detalhes(ui: &mut egui::Ui, fixa: bool) -> Option<Saida> {
+    let mut saida = None;
+    ui.horizontal(|ui| {
+        if !fixa && ui.button(format!("{} Editar", icone::EDITAR)).clicked() {
+            saida = Some(Saida::Editar);
+        }
+        if ui.button("Fechar").clicked() {
+            saida = Some(Saida::Fechar);
+        }
+    });
+    if fixa {
+        ui.colored_label(
+            ui.visuals().warn_fg_color,
+            "Registro Finalizado: esta Atividade já está gravada e não muda mais. Só dá para adicionar Atividades novas.",
+        );
+    }
+    ui.separator();
+    saida
+}
+
+/// Atividade só para ver: texto selecionável, sem os campos vazios.
+fn detalhes(ui: &mut egui::Ui, c: &Campos, doc: &Documento) {
+    let at = &c.at;
+    let nome = |id: &Uuid| doc.entidades.iter().find(|e| e.id == *id).map(|e| rotulo_entidade(doc, e)).unwrap_or_default();
+    ui.strong("Agente responsável");
+    match &c.agente {
+        Some(g) => {
+            ui.label(format!("{} · {}", g.nome, g.tipo.rotulo()));
+            valor(ui, "Afiliação", g.afiliacao.as_deref());
+            valor(ui, "Identificador externo", g.identificador_externo.as_deref());
+        }
+        None => drop(ui.label("sem Agente")),
+    }
+    ui.separator();
+    ui.strong("Atividade");
+    valor(ui, "Tipo", Some(at.tipo.rotulo()));
+    valor(ui, "Data/hora (fuso do sistema)", Some(&c.data));
+    valor(ui, "Descrição do processo", at.descricao.as_deref());
+    valor(ui, "Local", at.local.as_deref());
+    valor(ui, "Ferramenta ou Software", at.instrumento.as_deref());
+    valor(ui, "Processo", at.processo.as_deref());
+    let linhas = |v: Vec<String>| (!v.is_empty()).then(|| v.join("\n"));
+    let parametros = at.parametros.iter().flatten().map(|p| format!("{}: {}", p.chave, p.valor)).collect();
+    valor(ui, "Parâmetros", linhas(parametros).as_deref());
+    if let Some(amb) = &at.ambiente_execucao {
+        valor(ui, "Ambiente de execução: sistema operacional", amb.sistema_operacional.as_deref());
+        let pacotes = amb.pacotes.iter().flatten().map(|p| format!("{} {}", p.nome, p.versao)).collect();
+        valor(ui, "Ambiente de execução: pacotes", linhas(pacotes).as_deref());
+    }
+    ui.separator();
+    ui.strong(format!("Entidades usadas ({})", at.entidades_usadas.len()));
+    for u in &at.entidades_usadas {
+        ui.label(format!("• {}", nome(u)));
+    }
+    ui.separator();
+    ui.strong(format!("Entidades geradas ({})", c.geradas.len()));
+    for e in &c.geradas {
+        egui::Frame::group(ui.style()).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.strong(&e.nome);
+            valor(ui, "Formato", e.formato.as_deref());
+            valor(ui, "Licença", e.licenca.as_deref());
+            valor(ui, "Localização", e.localizacao.as_deref());
+            valor(ui, "Descrição do artefato", e.descricao.as_deref());
+            let relacao = e.tipo_relacao_origem.map(|r| match (r, &e.revisao_de_id) {
+                (TipoRelacaoOrigem::Derivacao, _) => "Derivação".to_owned(),
+                (TipoRelacaoOrigem::Revisao, Some(id)) => format!("Revisão de {}", nome(id)),
+                (TipoRelacaoOrigem::Revisao, None) => "Revisão".to_owned(),
+            });
+            valor(ui, "Relação com a origem", relacao.as_deref());
+        });
+    }
+}
+
+fn valor(ui: &mut egui::Ui, t: &str, v: Option<&str>) {
+    if let Some(v) = v.filter(|v| !v.trim().is_empty()) {
+        rotulo(ui, t);
+        ui.label(v);
+        ui.add_space(4.0);
+    }
 }
 
 fn rotulo(ui: &mut egui::Ui, t: &str) {
