@@ -1,6 +1,6 @@
 # Próximos Passos
 
-## v2 desktop (Rust/egui, só Windows) — versão 1.1.0
+## v2 desktop (Rust/egui, só Windows) — versão 1.1.1
 
 Plano: `docs/versao2.md`. Mapa canônico: [Wayfinder: MyProvenance v2 desktop](https://github.com/edalcin/MyProvenance-desktop/issues/1) (inclui execução até o `.msi` no Release). Estado em 2026-12-20:
 
@@ -24,7 +24,7 @@ Plano: `docs/versao2.md`. Mapa canônico: [Wayfinder: MyProvenance v2 desktop](h
 - [x] Etapa 5 (#17): `.github/workflows/ci.yml` testa, compila, gera o `.msi` (`cargo-packager` 0.11.8, WiX 3.11, pt-BR, 4,9 MiB) e o instala/desinstala no runner; a tag `v*` confere a versão do `Cargo.toml` e publica `.msi` + `SHA256SUMS.txt` no GitHub Release. Dependabot mensal (Cargo e Actions). Ícone = logo da v1; versão em Configurações e nas propriedades do `.exe`. Versão **1.0.0**.
 
 - [x] 1.1.0 ([#25](https://github.com/edalcin/MyProvenance-desktop/issues/25)): "Procurar atualizações" em Configurações (`src/atualizar.rs`): consulta o GitHub Releases só no clique; "Atualizar agora" baixa, confere o SHA-256 do GitHub, fecha (com a pergunta de pendência), e um `cmd` oculto roda `msiexec /passive` e reabre o app. Sem assinatura própria (decisão). Também: aviso quando a pasta de dados escolhida não existe; "Importar da v1…" lista todos os problemas com o nome da Entidade/Atividade (`model::problemas`).
-- [x] 1.1.1 (no `main`, falta publicar a tag): a aba Grafo abria em branco em Registro grande, porque a vista começava no canto da caixa do layout; agora começa no primeiro nó (`vista_inicial`). "Ajustar à tela" cabe em grafo de qualquer tamanho.
+- [x] 1.1.1: a aba Grafo abria em branco em Registro grande, porque a vista começava no canto da caixa do layout; agora começa no primeiro nó (`vista_inicial`). "Ajustar à tela" cabe em grafo de qualquer tamanho.
 
 **Para depois**: o instalador não leva os avisos de licença das crates Rust. Atualizar `egui`, `eframe` e `egui_extras` sempre juntos (PRs do Dependabot).
 
