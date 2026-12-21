@@ -2,7 +2,9 @@
 
 App desktop stand-alone (Windows x64, Rust/egui) para Registros de Proveniência em JSON. Sucessor da v1 web: https://github.com/edalcin/MyProvenance
 
-Status: versão 1.1. Plano em `docs/versao2.md`, estado em `docs/proximosPassos.md`.
+Status: versão 1.4. Plano em `docs/versao2.md`, estado em `docs/proximosPassos.md`.
+
+**Manual do usuário**: https://edalcin.github.io/MyProvenance/ (texto-fonte em `manual/`, MkDocs Material; o botão "Ajuda" do app abre o manual). O workflow `manual.yml` confere o build (`mkdocs build --strict`); quem publica é o `docs.yml` do repositório `edalcin/MyProvenance`, com checkout deste repositório (diário, ou na hora com `gh workflow run docs.yml -R edalcin/MyProvenance`).
 
 ## Instalação (Windows 10/11, 64 bits)
 

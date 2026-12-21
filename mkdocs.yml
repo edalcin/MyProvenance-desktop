@@ -1,0 +1,60 @@
+site_name: Manual do MyProvenance Desktop
+site_description: Guia de uso do MyProvenance Desktop, aplicativo para Windows que registra a proveniência de conjuntos de dados de pesquisa, compatível com W3C PROV.
+site_url: https://edalcin.github.io/MyProvenance/
+site_author: edalcin
+
+repo_url: https://github.com/edalcin/MyProvenance-desktop
+repo_name: edalcin/MyProvenance-desktop
+edit_uri: edit/main/manual/
+
+docs_dir: manual
+use_directory_urls: false
+
+theme:
+  name: material
+  language: pt-BR
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Tema escuro
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Tema claro
+  features:
+    - navigation.top
+    - navigation.footer
+    - content.action.edit
+    - search.highlight
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+
+# Os nomes de arquivo vêm do manual da versão web: mantidos para os links antigos continuarem valendo.
+nav:
+  - Início: index.md
+  - Introdução: 00-introducao.md
+  - Instalar e configurar: instalar.md
+  - Criar registro: 01-criar-registro.md
+  - Adicionar Atividade: 02-adicionar-atividade.md
+  - Editar e gravar: 03-editar.md
+  - Grafo: grafo.md
+  - Finalizar: 04-finalizar.md
+  - Importar e exportar JSON: 05-exportar-json.md
+  - Relatório e Mermaid: 06-exportar-relatorio-md.md
+  - Compartilhar: 07-compartilhar.md
+  - Excluir registro: 08-excluir-registro.md
+  - Exemplo completo: 09-exemplo-completo.md
+
+# Manual publicado em https://edalcin.github.io/MyProvenance/ pelo workflow `docs.yml` do repositório
+# edalcin/MyProvenance, que faz checkout deste repositório e roda `mkdocs build`.
+
+validation:
+  anchors: warn

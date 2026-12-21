@@ -15,3 +15,8 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # mkdocs-material do manual (requirements-docs.txt).
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
