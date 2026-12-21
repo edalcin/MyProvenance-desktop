@@ -1,7 +1,7 @@
 //! Port de `mermaid.ts`, `report.ts` e `relacao.ts` da v1 (só pt-BR, ADR-0007).
 //! `export.ts` não tem port: na v2 o arquivo do Registro já é o JSON (`store::serializar`, ADR-0014).
 use crate::model::{Direcao, Documento, Entidade, TipoRelacaoOrigem};
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -83,13 +83,13 @@ pub fn mermaid(d: &Documento) -> String {
 const MESES: [&str; 12] = ["jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."];
 
 /// `Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium' })`: "5 de mar. de 2026".
-fn data(z: &Zoned) -> String {
+fn data(z: &ZonedDateTime) -> String {
     format!("{} de {} de {}", z.day(), MESES[z.month() as usize - 1], z.year())
 }
 
 /// Relatório Markdown: cabeçalho, diagrama, Entidades, linha do tempo, Agentes.
 /// Datas no fuso de `exportado_em` (o do sistema, na chamada real: `Zoned::now()`).
-pub fn relatorio(d: &Documento, exportado_em: &Zoned) -> String {
+pub fn relatorio(d: &Documento, exportado_em: &ZonedDateTime) -> String {
     fn celula(s: &str) -> String {
         s.replace('|', "\\|").split(['\r', '\n']).filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" ")
     }
@@ -152,7 +152,7 @@ pub fn relatorio(d: &Documento, exportado_em: &Zoned) -> String {
                 }
             }
             let det = if det.is_empty() { "—".into() } else { det.join("; ") };
-            let quando = a.data_hora.parse::<jiff::Timestamp>().map_or(a.data_hora.clone(), |t| data(&t.to_zoned(exportado_em.time_zone().clone())));
+            let quando = a.data_hora.parse::<jiff::Timestamp>().map_or(a.data_hora.clone(), |t| data(&t.to_zoned_datetime(exportado_em.time_zone().clone())));
             let agente = d.agentes.iter().find(|g| g.id == a.agente_id).map_or("—".into(), |g| celula(&g.nome));
             l.push(format!("| {} | {quando} | {agente} | {} | {} |", a.tipo.rotulo(), celula(&fluxo), celula(&det)));
         }
@@ -328,8 +328,8 @@ mod testes {
         assert!(s.contains("arquivo 'especial'.csv"), "{s}");
     }
 
-    fn utc(s: &str) -> Zoned {
-        s.parse::<jiff::Timestamp>().unwrap().to_zoned(jiff::tz::TimeZone::UTC)
+    fn utc(s: &str) -> ZonedDateTime {
+        s.parse::<jiff::Timestamp>().unwrap().to_zoned_datetime(jiff::tz::TimeZone::UTC)
     }
 
     // Spec: `report.test.ts` da v1.

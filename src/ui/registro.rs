@@ -128,7 +128,7 @@ fn exportar(ui: &mut egui::Ui, d: &Documento) -> Option<String> {
         }
         let slug = model::slug(&d.registro.titulo);
         if ui.button("Salvar relatório (.md)…").clicked() {
-            msg = Some(salvar(&format!("{slug}-relatorio.md"), export::relatorio(d, &jiff::Zoned::now())));
+            msg = Some(salvar(&format!("{slug}-relatorio.md"), export::relatorio(d, &jiff::ZonedDateTime::now())));
         }
         if ui.button("Salvar Mermaid (.md)…").clicked() {
             msg = Some(salvar(&format!("{slug}-diagrama.md"), format!("```mermaid\n{}\n```\n", export::mermaid(d))));

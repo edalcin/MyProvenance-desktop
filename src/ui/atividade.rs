@@ -123,7 +123,7 @@ impl Form {
 /// `dd/mm/aaaa hh:mm` no fuso do sistema → ISO 8601 com o offset local; o fuso fica gravado no arquivo.
 fn iso_local(texto: &str) -> Option<String> {
     let dt = jiff::civil::DateTime::strptime("%d/%m/%Y %H:%M", texto.trim()).ok()?;
-    let z = dt.to_zoned(jiff::tz::TimeZone::system()).ok()?;
+    let z = dt.to_zoned_datetime(jiff::tz::TimeZone::system()).ok()?;
     Some(z.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string())
 }
 

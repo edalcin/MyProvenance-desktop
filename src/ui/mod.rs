@@ -839,7 +839,7 @@ fn nome(a: &Arquivo) -> String {
 /// ISO 8601 → `dd/mm/aaaa hh:mm` no fuso do sistema.
 fn data(iso: &str) -> String {
     iso.parse::<jiff::Timestamp>()
-        .map(|t| t.to_zoned(jiff::tz::TimeZone::system()).strftime("%d/%m/%Y %H:%M").to_string())
+        .map(|t| t.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%d/%m/%Y %H:%M").to_string())
         .unwrap_or_else(|_| iso.into())
 }
 
