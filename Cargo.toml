@@ -22,7 +22,7 @@ jiff = "1"
 unicode-normalization = "0.1"
 tempfile = "3"
 directories = "6"
-rfd = "0.17"
+rfd = "0.18"
 # Só na migração 3→4 do "Importar da v1…": descricao HTML (TipTap) → Markdown (ADR-0014).
 htmd = "0.8"
 # "Procurar atualizações" (#25): HTTPS pelo Schannel do Windows (certificados do sistema) e SHA-256 do `.msi`.
