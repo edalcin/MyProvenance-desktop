@@ -49,10 +49,9 @@ Conjunto dos Agentes conhecidos, derivado dos Registros da Pasta de dados e ofer
 A única pasta ativa, escolhida pelo usuário, cujos arquivos JSON são os Registros de Proveniência que o app mostra. Os arquivos são a fonte de verdade, não uma exportação.
 _Avoid_: Banco de dados, Workspace
 
-**Importar da v1**:
-Ação explícita que converte um JSON exportado pelo MyProvenance web (v1) em um Registro novo na Pasta de dados. Nunca altera o arquivo de origem nem substitui um Registro existente.
+**Importar JSON**:
+Ação explícita que cria um Registro novo na Pasta de dados a partir de um JSON do MyProvenance: o da v2 (como o Exportar gera) entra como está; o da v1 web é convertido. Nunca altera o arquivo de origem nem substitui um Registro existente. Antes de 2026-12-21: "Importar da v1", só para o JSON da v1.
 _Avoid_: Upload, Restaurar
 
 **Exportar**:
-Gerar, a partir de um Registro, um relatório Markdown ou um diagrama Mermaid para uso fora do app. Nunca altera nem finaliza o Registro.
-_Avoid_: usar "exportar" para o JSON do Registro, que já é o próprio arquivo
+Gerar, a partir de um Registro, o JSON (mesmo formato do arquivo na Pasta de dados), um relatório Markdown ou um diagrama Mermaid para uso fora do app. Nunca altera nem finaliza o Registro.

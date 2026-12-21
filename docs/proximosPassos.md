@@ -1,6 +1,6 @@
 # Próximos Passos
 
-## v2 desktop (Rust/egui, só Windows) — versão 1.3.0
+## v2 desktop (Rust/egui, só Windows) — versão 1.4.0
 
 Plano: `docs/versao2.md`. Mapa canônico: [Wayfinder: MyProvenance v2 desktop](https://github.com/edalcin/MyProvenance-desktop/issues/1) (inclui execução até o `.msi` no Release). Estado em 2026-12-21:
 
@@ -28,6 +28,7 @@ Plano: `docs/versao2.md`. Mapa canônico: [Wayfinder: MyProvenance v2 desktop](h
 - [x] 1.1.2: com o formulário da Atividade aberto, a lista era desenhada por cima do painel. Agora o resumo quebra linha na largura da coluna (`Label::wrap`, o `Grid` não quebra sozinho) e a coluna esquerda é recortada na borda do painel (`shrink_clip_rect`).
 - [x] 1.2.0: clicar no texto da Atividade na lista abre os detalhes no painel, só para ver (`detalhes` em `src/ui/atividade.rs`), com "Editar" e "Fechar" no topo. Finalizado usa a mesma visualização, no lugar do formulário desabilitado. No Grafo, o clique continua abrindo o formulário.
 - [x] 1.3.0: botão "Sobre" na barra do topo abre um modal com autor, versão, data do build e link do repositório. Autor, versão e repositório vêm do `Cargo.toml`; a data (`DATA_BUILD`, `dd/mm/aaaa` UTC) vem do `build.rs`, que respeita `SOURCE_DATE_EPOCH` e roda de novo só quando o `Cargo.toml` (ou o ícone) muda.
+- [x] 1.4.0: menu "Importar / Exportar" na barra do topo substitui o botão "Importar da v1…" da Lista e o menu "Exportar" do Registro. "Importar JSON…" aceita o JSON da v2 (leitura estrita, sem alteração) e o da v1 (migrado); passa por `Ir::Importar`, com a pergunta de pendência. "Exportar JSON…" grava `store::para_gravar` da cópia de trabalho, validado (smoke: export idêntico ao arquivo, import numa pasta vazia idêntico ao export). Botão "Ajuda" abre https://edalcin.github.io/MyProvenance/. Glossário: "Importar da v1" virou "Importar JSON"; "Exportar" inclui o JSON.
 
 **Para depois**: o instalador não leva os avisos de licença das crates Rust. Atualizar `egui`, `eframe` e `egui_extras` sempre juntos (PRs do Dependabot).
 

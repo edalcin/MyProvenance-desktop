@@ -2,7 +2,7 @@
 //! lateral (decisão #13) e Entidades/Agentes só leitura. Abas "Registro | Grafo" e menu Exportar (decisão #15).
 use super::{Acao, App, Ir, Tela, atividade, data, grafo, icone, nome, selo_status};
 use crate::{
-    export,
+    export, store,
     model::{self, Documento, Status},
 };
 use eframe::egui::{self, RichText};
@@ -23,10 +23,6 @@ impl App {
             selo_status(ui, e.doc.registro.status);
             if e.sujo {
                 ui.label(RichText::new(format!("{} não gravado", icone::PENDENTE)).color(ui.visuals().warn_fg_color));
-            }
-            ui.separator();
-            if let Some(m) = exportar(ui, &e.doc) {
-                self.msg = m;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button(format!("{} Excluir", icone::EXCLUIR)).clicked() {
@@ -118,30 +114,43 @@ impl App {
     }
 }
 
-/// Menu Exportar do cabeçalho; exporta a cópia de trabalho. Devolve a mensagem para a barra de status.
-fn exportar(ui: &mut egui::Ui, d: &Documento) -> Option<String> {
+/// Itens de exportar do menu "Importar / Exportar": a cópia de trabalho do Registro aberto, mesmo sem gravar.
+/// Sem Registro aberto (`None`), aparecem desabilitados. Devolve a mensagem para a barra de status.
+pub(super) fn exportar(ui: &mut egui::Ui, d: Option<&Documento>) -> Option<String> {
     let mut msg = None;
-    ui.menu_button(format!("{} Exportar", icone::EXPORTAR), |ui| {
-        if ui.button(format!("{} Copiar Mermaid", icone::COPIAR)).clicked() {
+    ui.add_enabled_ui(d.is_some(), |ui| {
+        let json = ui.button(format!("{} Exportar JSON…", icone::EXPORTAR));
+        ui.separator();
+        let relatorio = ui.button("Salvar relatório (.md)…");
+        let diagrama = ui.button("Salvar Mermaid (.md)…");
+        let copiar = ui.button(format!("{} Copiar Mermaid", icone::COPIAR));
+        let Some(d) = d else { return };
+        let slug = model::slug(&d.registro.titulo);
+        if json.clicked() {
+            // Mesmo formato do arquivo gravado; inválido seria recusado no "Importar JSON…".
+            let doc = store::para_gravar(d);
+            msg = Some(match model::validar(&doc) {
+                Ok(()) => salvar(&store::nome_arquivo(&doc), store::serializar(&doc)),
+                Err(e) => format!("JSON não exportado: {e}"),
+            });
+        } else if relatorio.clicked() {
+            msg = Some(salvar(&format!("{slug}-relatorio.md"), export::relatorio(d, &jiff::ZonedDateTime::now())));
+        } else if diagrama.clicked() {
+            msg = Some(salvar(&format!("{slug}-diagrama.md"), format!("```mermaid\n{}\n```\n", export::mermaid(d))));
+        } else if copiar.clicked() {
             ui.ctx().copy_text(export::mermaid(d));
             msg = Some("Mermaid copiado".into());
         }
-        let slug = model::slug(&d.registro.titulo);
-        if ui.button("Salvar relatório (.md)…").clicked() {
-            msg = Some(salvar(&format!("{slug}-relatorio.md"), export::relatorio(d, &jiff::ZonedDateTime::now())));
-        }
-        if ui.button("Salvar Mermaid (.md)…").clicked() {
-            msg = Some(salvar(&format!("{slug}-diagrama.md"), format!("```mermaid\n{}\n```\n", export::mermaid(d))));
-        }
-        if msg.is_some() {
-            ui.close();
-        }
     });
+    if d.is_none() {
+        ui.label(RichText::new("Abra um Registro para exportar").weak().small());
+    }
     msg
 }
 
 fn salvar(nome: &str, conteudo: String) -> String {
-    let Some(p) = rfd::FileDialog::new().set_file_name(nome).add_filter("Markdown", &["md"]).save_file() else {
+    let filtro = if nome.ends_with(".json") { ("JSON", "json") } else { ("Markdown", "md") };
+    let Some(p) = rfd::FileDialog::new().set_file_name(nome).add_filter(filtro.0, &[filtro.1]).save_file() else {
         return "Exportação cancelada".into();
     };
     match std::fs::write(&p, conteudo) {

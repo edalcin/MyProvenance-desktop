@@ -40,7 +40,11 @@ pub mod icone {
     pub const EXPORTAR: &str = "\u{eace}";
     pub const COPIAR: &str = "\u{ea84}";
     pub const SOBRE: &str = "\u{eb21}";
+    pub const AJUDA: &str = "\u{eb0d}";
 }
+
+/// Manual do usuário, aberto no navegador padrão pelo "Ajuda".
+const AJUDA_URL: &str = "https://edalcin.github.io/MyProvenance/";
 
 pub struct App {
     cfg: Config,
@@ -94,6 +98,8 @@ enum Ir {
     Novo,
     Configuracoes,
     Recarregar,
+    /// Volta para a Lista e abre o "Importar JSON…".
+    Importar,
     Fechar,
     /// Fecha e instala a atualização já baixada.
     Atualizar,
@@ -108,7 +114,6 @@ enum Acao {
     EscolherPasta,
     PastaPadrao,
     Tema(Tema),
-    Importar,
     ProcurarAtualizacao,
     BaixarAtualizacao(atualizar::Versao),
     Sobre,
@@ -198,6 +203,13 @@ impl App {
             Ir::Novo => self.modal = Some(Modal::Novo(String::new())),
             Ir::Configuracoes => self.tela = Tela::Configuracoes,
             Ir::Recarregar => self.recarregar(),
+            Ir::Importar => {
+                self.tela = Tela::Lista;
+                let dialogo = rfd::FileDialog::new().set_title("Importar JSON").add_filter("JSON do MyProvenance", &["json"]);
+                if let Some(origens) = dialogo.pick_files() {
+                    self.importar(origens);
+                }
+            }
             Ir::Atualizar => {
                 if let Estado::Oferecida(msi) = &*self.atualizador.estado() {
                     atualizar::instalar_ao_sair(msi.clone());
@@ -241,12 +253,6 @@ impl App {
             Acao::BaixarAtualizacao(v) => {
                 let ctx = ctx.clone();
                 self.atualizador.baixar(v, move || ctx.request_repaint());
-            }
-            Acao::Importar => {
-                let dialogo = rfd::FileDialog::new().set_title("Importar da v1").add_filter("JSON da v1", &["json"]);
-                if let Some(origens) = dialogo.pick_files() {
-                    self.importar(origens);
-                }
             }
         }
     }
@@ -418,7 +424,7 @@ impl App {
 
     /// Decisão #9: um arquivo novo por JSON da v1; recusados não param os outros. Nenhum Registro abre sozinho.
     fn importar(&mut self, origens: Vec<PathBuf>) {
-        // Checa registro.id contra a pasta como está no disco agora (botão só na Lista: sem edição pendente).
+        // Checa registro.id contra a pasta como está no disco agora (vem por `Ir::Importar`: sem edição pendente).
         self.recarregar();
         let (mut importados, mut recusados) = (Vec::new(), Vec::new());
         let total = origens.len();
@@ -492,6 +498,33 @@ impl App {
                 }
                 if ui.button(format!("{} Configurações", icone::CONFIG)).clicked() {
                     acao = Some(Acao::Ir(Ir::Configuracoes));
+                }
+                let mut exportado = None;
+                ui.menu_button(format!("{} Importar / Exportar", icone::EXPORTAR), |ui| {
+                    let importar = egui::Button::new(format!("{} Importar JSON…", icone::IMPORTAR));
+                    if ui
+                        .add_enabled(!self.pasta_ausente, importar)
+                        .on_hover_text("JSON do MyProvenance: exportado por este app ou pela v1 web")
+                        .clicked()
+                    {
+                        acao = Some(Acao::Ir(Ir::Importar));
+                        ui.close();
+                    }
+                    ui.separator();
+                    let doc = match &self.tela {
+                        Tela::Registro(e) => Some(&e.doc),
+                        _ => None,
+                    };
+                    exportado = registro::exportar(ui, doc);
+                    if exportado.is_some() {
+                        ui.close();
+                    }
+                });
+                if let Some(m) = exportado {
+                    self.msg = m;
+                }
+                if ui.button(format!("{} Ajuda", icone::AJUDA)).on_hover_text(AJUDA_URL).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(AJUDA_URL));
                 }
                 if ui.button(format!("{} Sobre", icone::SOBRE)).clicked() {
                     acao = Some(Acao::Sobre);

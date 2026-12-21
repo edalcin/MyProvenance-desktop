@@ -1,5 +1,6 @@
-//! "Importar da v1…" (decisão #9): leitor tolerante v1 (`schemaVersion` 1–3) → migração 3→4 (ADR-0014) →
-//! leitura estrita v4 → arquivo novo na pasta ativa. O arquivo de origem nunca é alterado.
+//! "Importar JSON…": JSON da v2 (`schemaVersion` 4, leitura estrita, como o "Exportar JSON…" gera) ou da v1
+//! (decisão #9: leitor tolerante 1–3 → migração 3→4, ADR-0014) → arquivo novo na pasta ativa. O arquivo de origem
+//! nunca é alterado.
 use crate::{
     model::{self, Documento, Invalido},
     store::{self, Arquivo, ErroGravar},
@@ -12,8 +13,6 @@ pub enum Recusa {
     Io(io::Error),
     Json(serde_json::Error),
     SemSchemaVersion,
-    /// Arquivo v4: Importar só traz da v1.
-    JaV2,
     SchemaDesconhecido(u64),
     /// Documento migrado e todos os seus problemas, para a UI mostrar os nomes no lugar dos ids.
     Invalido(Box<Documento>, Vec<Invalido>),
@@ -27,8 +26,7 @@ impl fmt::Display for Recusa {
         match self {
             Self::Io(e) => write!(f, "{e}"),
             Self::Json(e) => write!(f, "JSON inválido: {e}"),
-            Self::SemSchemaVersion => f.write_str("sem schemaVersion; não é um JSON exportado da v1"),
-            Self::JaV2 => f.write_str("arquivo já é da v2; copie para a pasta de dados"),
+            Self::SemSchemaVersion => f.write_str("sem schemaVersion; não é um JSON do MyProvenance"),
             Self::SchemaDesconhecido(v) => write!(f, "schemaVersion {v} desconhecido"),
             Self::Invalido(_, erros) => {
                 let erros: Vec<_> = erros.iter().map(Invalido::to_string).collect();
@@ -62,13 +60,13 @@ fn cada<'a>(v: Option<&'a mut Value>) -> impl Iterator<Item = &'a mut Value> {
     v.and_then(Value::as_array_mut).into_iter().flatten()
 }
 
-/// JSON exportado pela v1 → Documento v4 válido. Tipos errados ficam para o serde/`validar` recusarem.
-pub fn migrar(bytes: &[u8]) -> Result<Documento, Recusa> {
+/// JSON da v2 (como está) ou da v1 (migrado) → Documento v4 válido. Tipos errados ficam para o serde/`validar`.
+pub fn documento(bytes: &[u8]) -> Result<Documento, Recusa> {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     let mut v: Value = serde_json::from_slice(bytes).map_err(Recusa::Json)?;
     match v.get("schemaVersion").and_then(Value::as_u64) {
         Some(1..=3) => {}
-        Some(4) => return Err(Recusa::JaV2),
+        Some(4) => return checar(serde_json::from_value(v).map_err(Recusa::Json)?),
         Some(n) => return Err(Recusa::SchemaDesconhecido(n)),
         None => return Err(Recusa::SemSchemaVersion),
     }
@@ -102,15 +100,19 @@ pub fn migrar(bytes: &[u8]) -> Result<Documento, Recusa> {
             }
         }
     }
-    let mut doc: Documento = serde_json::from_value(v).map_err(Recusa::Json)?;
-    doc.agentes.retain(|g| doc.atividades.iter().any(|at| at.agente_id == g.id));
+    checar(serde_json::from_value(v).map_err(Recusa::Json)?)
+}
+
+/// Sem os Agentes que nenhuma Atividade usa (ADR-0014), e com todos os problemas de `validar`.
+fn checar(doc: Documento) -> Result<Documento, Recusa> {
+    let doc = store::para_gravar(&doc);
     let problemas = model::problemas(&doc);
     if problemas.is_empty() { Ok(doc) } else { Err(Recusa::Invalido(Box::new(doc), problemas)) }
 }
 
-/// Migra `origem` e cria o arquivo `<slug>-<8 hex>.json` em `pasta`. Recusa `registro.id` já presente em `existentes`.
+/// Lê `origem` e cria o arquivo `<slug>-<8 hex>.json` em `pasta`. Recusa `registro.id` já presente em `existentes`.
 pub fn importar(pasta: &Path, origem: &Path, existentes: &[Arquivo]) -> Result<Arquivo, Recusa> {
-    let doc = migrar(&fs::read(origem).map_err(Recusa::Io)?)?;
+    let doc = documento(&fs::read(origem).map_err(Recusa::Io)?)?;
     if existentes.iter().any(|a| a.doc.registro.id == doc.registro.id) {
         return Err(Recusa::IdExistente);
     }
@@ -148,7 +150,7 @@ mod testes {
 
     #[test]
     fn migra_v3_descartando_campos_da_v1() {
-        let d = migrar(&bytes(&v1())).unwrap();
+        let d = documento(&bytes(&v1())).unwrap();
         assert_eq!(d.schema_version, 4);
         // htmd 0.8+ escapa `&` (`\&` é Markdown válido e é exibido como `&`).
         assert_eq!(d.registro.descricao.as_deref(), Some("## Objetivo\n\nDocumentar a **origem** \\& o uso."));
@@ -166,15 +168,14 @@ mod testes {
         v["registro"]["status"] = json!("finalizado");
         v["registro"]["finalizadoEm"] = json!("2025-11-01T10:00:00.000Z");
         v["registro"]["descricao"] = json!("<p></p>");
-        let d = migrar(&bytes(&v)).unwrap();
+        let d = documento(&bytes(&v)).unwrap();
         assert_eq!(d.registro.atualizado_em, "2025-11-01T10:00:00.000Z");
         assert_eq!(d.registro.descricao, None);
     }
 
     #[test]
     fn recusas() {
-        let recusa = |v: Value| migrar(&bytes(&v)).unwrap_err();
-        assert!(matches!(recusa(model::exemplo()), Recusa::JaV2));
+        let recusa = |v: Value| documento(&bytes(&v)).unwrap_err();
         assert!(matches!(recusa(json!({"registro": {}})), Recusa::SemSchemaVersion));
         assert!(matches!(recusa(json!({"schemaVersion": 9})), Recusa::SchemaDesconhecido(9)));
         let mut ciclo = v1();
@@ -183,6 +184,19 @@ mod testes {
         let mut sem_titulo = v1();
         sem_titulo["registro"].as_object_mut().unwrap().remove("titulo");
         assert!(matches!(recusa(sem_titulo), Recusa::Json(_)));
+    }
+
+    #[test]
+    fn v2_entra_como_esta_e_na_leitura_estrita() {
+        let v = model::exemplo();
+        let d = documento(&bytes(&v)).unwrap();
+        assert_eq!(serde_json::to_value(&d).unwrap(), v, "JSON da v2 não deve mudar no import");
+        let mut extra = v.clone();
+        extra["registro"]["campoNovo"] = json!(1);
+        assert!(matches!(documento(&bytes(&extra)), Err(Recusa::Json(_))));
+        let mut ciclo = v;
+        ciclo["atividades"][0]["entidadesUsadas"] = json!(["0199a8b0-0000-7000-8000-00000000e002"]);
+        assert!(matches!(documento(&bytes(&ciclo)), Err(Recusa::Invalido(..))));
     }
 
     #[test]
@@ -205,7 +219,7 @@ mod testes {
         let mut v = v1();
         // A Transformação perde a entrada: a Revisão que ela gera fica sem fonte, e ela quebra a cardinalidade.
         v["atividades"][1]["entidadesUsadas"] = json!([]);
-        let Err(Recusa::Invalido(_, p)) = migrar(&bytes(&v)) else { panic!("devia recusar") };
+        let Err(Recusa::Invalido(_, p)) = documento(&bytes(&v)) else { panic!("devia recusar") };
         assert!(p.iter().any(|e| matches!(e, Invalido::Revisao { .. })), "{p:?}");
         assert!(p.iter().any(|e| matches!(e, Invalido::Cardinalidade { .. })), "{p:?}");
     }

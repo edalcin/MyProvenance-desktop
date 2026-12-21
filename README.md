@@ -12,13 +12,14 @@ Status: versão 1.1. Plano em `docs/versao2.md`, estado em `docs/proximosPassos.
 
 **Atualizar**: em Configurações, clique em "Procurar atualizações" e depois em "Atualizar agora". O app baixa o `.msi`, confere o SHA-256 publicado no GitHub, fecha, instala (o Windows pede a permissão de administrador) e reabre. O app só consulta o GitHub quando você clica. A versão 1.0.0 não tem esse botão: instale o `.msi` novo por cima. **Desinstalar**: Configurações do Windows → Aplicativos. Nenhum dos dois altera os seus Registros nem a configuração.
 
-**Vindo da v1 web**: exporte cada Registro como JSON na v1 e use "Importar da v1…" na Lista.
+**Vindo da v1 web**: exporte cada Registro como JSON na v1 e use Importar / Exportar → "Importar JSON…".
 
 ## Uso
 
-- **Lista**: tabela com busca; clique numa linha abre o Registro. "Importar da v1…" lê JSON exportado pela v1 web.
+- **Lista**: tabela com busca; clique numa linha abre o Registro.
 - **Registro**: abas "Registro" (título, descrição Markdown, Atividades) e "Grafo" (Entidades e Atividades; Ctrl+roda = zoom, arrastar = mover; clique numa Atividade abre o formulário). A direção do grafo (esquerda→direita / cima→baixo) é gravada no Registro.
-- **Exportar** (cabeçalho do Registro): Copiar Mermaid, Salvar relatório (.md), Salvar Mermaid (.md). Exporta o que está na tela, mesmo sem gravar.
+- **Importar / Exportar** (barra do topo): "Importar JSON…" cria Registros novos a partir de JSON deste app ou da v1 web (recusa Registro que já está na pasta). Com um Registro aberto: Exportar JSON… (o mesmo formato do arquivo gravado), Salvar relatório (.md), Salvar Mermaid (.md), Copiar Mermaid. Exporta o que está na tela, mesmo sem gravar.
+- **Ajuda** abre o manual (https://edalcin.github.io/MyProvenance/); **Sobre** mostra autor, versão, data do build e repositório.
 - **Gravar**: explícito (botão ou Ctrl+S); sair com edição pendente pergunta Gravar/Descartar/Cancelar.
 
 ## Dados

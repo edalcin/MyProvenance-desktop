@@ -143,12 +143,18 @@ pub fn serializar(doc: &Documento) -> String {
     s
 }
 
+/// Cópia como vai para o disco: sem os Agentes que nenhuma Atividade usa (ADR-0014).
+pub fn para_gravar(doc: &Documento) -> Documento {
+    let mut doc = doc.clone();
+    doc.agentes.retain(|g| doc.atividades.iter().any(|at| at.agente_id == g.id));
+    doc
+}
+
 /// Grava `editado` por cima de `a`. Atualiza `atualizadoEm`, descarta Agentes sem uso (ADR-0014) e valida
 /// antes de escrever. `forcar` pula a checagem de `mtime` (Sobrescrever / Gravar de novo).
 pub fn gravar(a: &mut Arquivo, editado: &Documento, forcar: bool) -> Result<(), ErroGravar> {
-    let mut doc = editado.clone();
+    let mut doc = para_gravar(editado);
     doc.registro.atualizado_em = model::agora();
-    doc.agentes.retain(|g| doc.atividades.iter().any(|at| at.agente_id == g.id));
     model::validar(&doc).map_err(ErroGravar::Invalido)?;
     if !forcar {
         match fs::metadata(&a.caminho).and_then(|m| m.modified()) {

@@ -21,15 +21,7 @@ impl App {
 
     pub(super) fn tela_lista(&mut self, ui: &mut egui::Ui) -> Option<Acao> {
         let mut acao = None;
-        ui.horizontal(|ui| {
-            ui.heading(format!("Registros ({})", self.arquivos.len()));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let importar = egui::Button::new(format!("{} Importar da v1…", icone::IMPORTAR));
-                if ui.add_enabled(!self.pasta_ausente, importar).on_hover_text("JSON exportado pela v1 web").clicked() {
-                    acao = Some(Acao::Importar);
-                }
-            });
-        });
+        ui.heading(format!("Registros ({})", self.arquivos.len()));
         if self.pasta_ausente {
             let t = format!("{} A pasta de dados não existe ou está inacessível: {}", icone::AVISO, self.pasta.display());
             ui.label(RichText::new(t).color(ui.visuals().warn_fg_color));
@@ -58,7 +50,7 @@ impl App {
         let linhas = self.visiveis();
         if linhas.is_empty() {
             let texto = if self.arquivos.is_empty() {
-                format!("Nenhum Registro em {}. Use “Novo Registro” ou “Importar da v1…”.", self.pasta.display())
+                format!("Nenhum Registro em {}. Use “Novo Registro” ou Importar / Exportar → “Importar JSON…”.", self.pasta.display())
             } else {
                 "Nenhum Registro encontrado.".into()
             };
