@@ -4,7 +4,7 @@ App desktop stand-alone (Windows x64, Rust/egui) para Registros de Proveniência
 
 Status: versão 1.4. Plano em `docs/versao2.md`, estado em `docs/proximosPassos.md`.
 
-**Manual do usuário**: https://edalcin.github.io/MyProvenance/ (texto-fonte em `manual/`, MkDocs Material; o botão "Ajuda" do app abre o manual). O workflow `manual.yml` confere o build (`mkdocs build --strict`); quem publica é o `docs.yml` do repositório `edalcin/MyProvenance`, com checkout deste repositório (diário, ou na hora com `gh workflow run docs.yml -R edalcin/MyProvenance`).
+**Manual do usuário**: https://edalcin.github.io/MyProvenance-desktop/ (texto-fonte em `manual/`, MkDocs Material; o botão "Ajuda" do app abre o manual). O workflow `manual.yml` confere o build (`mkdocs build --strict`) e publica no GitHub Pages a cada push no `main` que mexa no manual. O endereço antigo, https://edalcin.github.io/MyProvenance/, redireciona para cá.
 
 ## Instalação (Windows 10/11, 64 bits)
 
@@ -21,7 +21,7 @@ Status: versão 1.4. Plano em `docs/versao2.md`, estado em `docs/proximosPassos.
 - **Lista**: tabela com busca; clique numa linha abre o Registro.
 - **Registro**: abas "Registro" (título, descrição Markdown, Atividades) e "Grafo" (Entidades e Atividades; Ctrl+roda = zoom, arrastar = mover; clique numa Atividade abre o formulário). A direção do grafo (esquerda→direita / cima→baixo) é gravada no Registro.
 - **Importar / Exportar** (barra do topo): "Importar JSON…" cria Registros novos a partir de JSON deste app ou da v1 web (recusa Registro que já está na pasta). Com um Registro aberto: Exportar JSON… (o mesmo formato do arquivo gravado), Salvar relatório (.md), Salvar Mermaid (.md), Copiar Mermaid. Exporta o que está na tela, mesmo sem gravar.
-- **Ajuda** abre o manual (https://edalcin.github.io/MyProvenance/); **Sobre** mostra autor, versão, data do build e repositório.
+- **Ajuda** abre o manual (https://edalcin.github.io/MyProvenance-desktop/); **Sobre** mostra autor, versão, data do build e repositório.
 - **Gravar**: explícito (botão ou Ctrl+S); sair com edição pendente pergunta Gravar/Descartar/Cancelar.
 
 ## Dados

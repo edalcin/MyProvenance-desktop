@@ -44,7 +44,7 @@ pub mod icone {
 }
 
 /// Manual do usuário, aberto no navegador padrão pelo "Ajuda".
-const AJUDA_URL: &str = "https://edalcin.github.io/MyProvenance/";
+const AJUDA_URL: &str = "https://edalcin.github.io/MyProvenance-desktop/";
 
 pub struct App {
     cfg: Config,
