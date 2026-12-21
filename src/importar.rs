@@ -150,7 +150,8 @@ mod testes {
     fn migra_v3_descartando_campos_da_v1() {
         let d = migrar(&bytes(&v1())).unwrap();
         assert_eq!(d.schema_version, 4);
-        assert_eq!(d.registro.descricao.as_deref(), Some("## Objetivo\n\nDocumentar a **origem** & o uso."));
+        // htmd 0.8+ escapa `&` (`\&` é Markdown válido e é exibido como `&`).
+        assert_eq!(d.registro.descricao.as_deref(), Some("## Objetivo\n\nDocumentar a **origem** \\& o uso."));
         assert_eq!(d.registro.atualizado_em, d.registro.criado_em);
         assert_eq!(d.registro.direcao_diagrama, model::Direcao::TD);
         // Ida e volta pelo leitor estrito: nenhum campo da v1 sobra.

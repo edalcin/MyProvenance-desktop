@@ -24,7 +24,7 @@ tempfile = "3"
 directories = "6"
 rfd = "0.17"
 # Só na migração 3→4 do "Importar da v1…": descricao HTML (TipTap) → Markdown (ADR-0014).
-htmd = "0.5"
+htmd = "0.8"
 # "Procurar atualizações" (#25): HTTPS pelo Schannel do Windows (certificados do sistema) e SHA-256 do `.msi`.
 ureq = { version = "3", default-features = false, features = ["native-tls-no-default"] }
 sha2 = "0.11"
