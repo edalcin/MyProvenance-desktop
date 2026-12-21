@@ -39,6 +39,7 @@ pub mod icone {
     pub const AJUSTAR: &str = "\u{eaeb}";
     pub const EXPORTAR: &str = "\u{eace}";
     pub const COPIAR: &str = "\u{ea84}";
+    pub const SOBRE: &str = "\u{eb21}";
 }
 
 pub struct App {
@@ -110,6 +111,7 @@ enum Acao {
     Importar,
     ProcurarAtualizacao,
     BaixarAtualizacao(atualizar::Versao),
+    Sobre,
 }
 
 enum Modal {
@@ -119,6 +121,7 @@ enum Modal {
     Excluir,
     Conflito { removido: bool },
     Erro(String),
+    Sobre,
     /// `recusados` = linhas de texto: um arquivo pode ocupar várias.
     Importado { total: usize, importados: Vec<String>, recusados: Vec<String> },
     /// ADR-0013: Agentes editados que outros Registros em Rascunho têm com outros dados. `depois` = destino adiado.
@@ -217,6 +220,7 @@ impl App {
             }
             Acao::Finalizar => self.modal = Some(Modal::Finalizar),
             Acao::Excluir => self.modal = Some(Modal::Excluir),
+            Acao::Sobre => self.modal = Some(Modal::Sobre),
             Acao::EscolherPasta => {
                 if let Some(p) = rfd::FileDialog::new().set_title("Pasta de dados").set_directory(&self.pasta).pick_folder() {
                     self.trocar_pasta(Some(p));
@@ -489,6 +493,9 @@ impl App {
                 if ui.button(format!("{} Configurações", icone::CONFIG)).clicked() {
                     acao = Some(Acao::Ir(Ir::Configuracoes));
                 }
+                if ui.button(format!("{} Sobre", icone::SOBRE)).clicked() {
+                    acao = Some(Acao::Sobre);
+                }
                 if !self.avisos.is_empty() {
                     let t = RichText::new(format!("{} {} arquivo(s) ignorado(s)", icone::AVISO, self.avisos.len()))
                         .color(ui.visuals().warn_fg_color);
@@ -734,6 +741,29 @@ impl App {
                 Modal::Erro(msg) => {
                     ui.heading("Erro");
                     ui.label(msg.as_str());
+                    if ui.button("OK").clicked() {
+                        fechar = true;
+                    }
+                }
+                Modal::Sobre => {
+                    ui.heading("MyProvenance");
+                    ui.label(env!("CARGO_PKG_DESCRIPTION"));
+                    ui.add_space(6.0);
+                    egui::Grid::new("sobre").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
+                        ui.label(RichText::new("Criado por").weak());
+                        ui.label(env!("CARGO_PKG_AUTHORS"));
+                        ui.end_row();
+                        ui.label(RichText::new("Versão").weak());
+                        ui.label(env!("CARGO_PKG_VERSION"));
+                        ui.end_row();
+                        ui.label(RichText::new("Data").weak());
+                        ui.label(env!("DATA_BUILD"));
+                        ui.end_row();
+                        ui.label(RichText::new("Repositório").weak());
+                        ui.hyperlink(env!("CARGO_PKG_REPOSITORY"));
+                        ui.end_row();
+                    });
+                    ui.add_space(6.0);
                     if ui.button("OK").clicked() {
                         fechar = true;
                     }
